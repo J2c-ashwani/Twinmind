@@ -204,7 +204,7 @@ export function validateTalkingScript(script, {date, evidence=null, viralGate=fa
   const dialogue=`${scene1Speech} ${scene2Speech}`;
   if(!/Twin\s?Genie/i.test(dialogue))throw Error('TwinGenie must have a spoken role before the CTA');
   if(words(dialogue).length<24 || words(dialogue).length>68)throw Error('Talking story length outside budget');
-  if(!viralGate && words(dialogue).length<28)throw Error('Talking story length outside budget');
+  if(!viralGate && !isSupernovaDate(script.date) && words(dialogue).length<28)throw Error('Talking story length outside budget');
   if(/\b(?:cures?|diagnos\w*|guaranteed|never forgets|zero memory|100% private|clinical\w* proven|therapist.grade|subconscious trigger)\b/i.test(JSON.stringify(script)))throw Error('Unsupported talking-reel claim');
   if(viralGate) {
     if(!evidence && /\b(?:twin\s?genie|ai\b|chatbot|app\b)\b/i.test(script.hook))throw Error('Curiosity hook must not reveal TwinGenie or AI upfront');
@@ -249,7 +249,7 @@ Emotional Vibe: ${archetype.mood}. Voice delivery: ${archetype.voiceStyle || 'cr
 SUPERNOVA 80/20 VIRAL PLAYBOOK (MANDATORY):
 1. ZERO AD SCENT & ZERO POLITE OPENERS IN SCENE 1: Scene 1 MUST NOT mention TwinGenie, an app, or AI (unless captured comparison evidence is supplied below). Ban greetings ("Hey", "So...", "Good morning") and ban mild chit-chat. Open at second 0.2 inside high-stakes social friction using this exact hook pattern -> ${openerDirective}
 2. UNRESOLVED OPEN LOOP (SECONDS 0-12): Keep the viewer desperate for closure on WHY the parent/partner/roommate is furious or shocked until Scene 2.
-3. DOUBLE-TAKE FLIP + LATE TWIST REVEAL (FINAL 1-2 TURNS OF SCENE 2): Only in the final 1-2 lines of Scene 2, flip the misunderstanding cleanly onto TwinGenie (e.g. "I asked TwinGenie Honest mode because everyone else just lies to make me feel better." or "That wasn't a girl—TwinGenie pulled what I swore Tuesday.") paired with 1 screenshot-worthy 1-sentence boundary/truth viewers want to SAVE.
+3. DOUBLE-TAKE FLIP + LATE TWIST REVEAL (FINAL 1-2 TURNS OF SCENE 2): A character MUST say the exact name "TwinGenie" aloud in one of these turns even in a comparison. Keep any verified quotes verbatim and use a separate spoken reaction for the name. Flip the misunderstanding cleanly onto TwinGenie (e.g. "I asked TwinGenie Honest mode because everyone else just lies to make me feel better." or "That wasn't a girl—TwinGenie pulled what I swore Tuesday.") paired with 1 screenshot-worthy 1-sentence boundary/truth viewers want to SAVE.
 4. EVERYDAY HUMAN STAKES ONLY: Zero startups, zero CEOs/bosses/coworkers/office jargon. Focus strictly on Indian & universal family pressure, late-night overthinking, secret broken promises, relationships, texting regrets, hostel/roommate drama, or self-respect.
 5. ANTI-CLICHÉ BAN: Never write brochure lines like "TwinGenie can suggest a small habit", "no fluff", "enjoy the sip", "whisper the truth", "find calm", "fresh angle", or "let's try the Normal view". Write sharp words real people snap aloud during tension.
 6. OPEN-LOOP STICKER, TITLE & 50/50 COMMENT WAR:

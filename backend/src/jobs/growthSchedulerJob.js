@@ -17,12 +17,13 @@ import {isTalkingEnabled,istDate} from '../services/growth/talkingReelCreativeSe
 export function initGrowthJobs() {
     logger.info('Initializing Growth Distribution Jobs (aligned IST schedules + Boot Check + Nightly Sweep)...');
 
-    // Render and review today's shared master well before LinkedIn's first video slot.
-    // This only prepares media; platform publishing remains on its existing schedule.
-    cron.schedule('0 3 * * *', async () => {
+    // Prepare the shared master at 03:00 IST and retry at 06:00 IST if it is still missing.
+    // The ready record and per-scene reservations keep the retry idempotent.
+    cron.schedule('0 3,6 * * *', async () => {
         if (!isTalkingEnabled() || growthOrchestratorService.isSystemPaused()) return;
-        try { await talkingReelService.ensureReady(istDate(new Date())); }
-        catch (e) { logger.error(`[TALKING REELS] 03:00 IST preparation failed: ${e.message}`); }
+        const day = istDate(new Date());
+        try { await talkingReelService.ensureReady(day); }
+        catch (e) { logger.error(`[TALKING REELS] Morning preparation for ${day} failed: ${e.message}`); }
     }, { timezone: 'Asia/Kolkata' });
 
     // Note: External cron-job.org triggers primary webhooks. Set ENABLE_INTERNAL_GROWTH_TIMERS=true only if external cron is disabled.

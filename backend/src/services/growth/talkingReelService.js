@@ -86,9 +86,9 @@ export async function mediaDuration(file) {
 
 export async function extractExtensionSegment(combinedFile,outFile,offsetSeconds) {
   await run('ffmpeg',[
-    '-hide_banner','-loglevel','error','-y',
-    '-ss',offsetSeconds.toFixed(3),'-i',combinedFile,
-    '-c:v','libx264','-preset','fast','-crf','17','-pix_fmt','yuv420p',
+    '-hide_banner','-loglevel','error','-y','-filter_threads','1',
+    '-threads','1','-ss',offsetSeconds.toFixed(3),'-i',combinedFile,
+    '-c:v','libx264','-threads:v','1','-preset','fast','-crf','17','-pix_fmt','yuv420p',
     '-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart',
     outFile
   ],{timeout:120000});
@@ -181,7 +181,7 @@ export class TalkingReelService {
     if(formatForDate(day)==='split')try { evidence=await this.evidenceFor(day); }
     catch(e) { if(!e.message.startsWith('COMPARISON_EVIDENCE_REQUIRED:'))throw e; logger.info(`[TALKING REELS] ${day} will use a non-branded human head-to-head; no fresh captured comparison is available.`); }
     const recent=await this.store.recentTopics();let last;
-    for(let attempt=0;attempt<2;attempt++)try {
+    for(let attempt=0;attempt<3;attempt++)try {
       const prompt=talkingScriptPrompt(day,recent,evidence)+(last?`\nPrevious draft rejected: ${last}. Correct it.`:'');
       const raw=this.requestJson?await this.requestJson(prompt):await this.writeScript(prompt);
       const candidate={...raw,version:TALKING_VERSION,date:day,format:formatForDate(day),...(evidence?{evidenceId:evidence.id,evidence,comparisonDisclosure:evidence.disclosure}:{})};
@@ -404,6 +404,7 @@ export class TalkingReelService {
       if(review.pass!==true||review.issues?.length)throw Error('Automated visual review held the reel: '+(review.issues||[]).join('; '));
       const spec={script,files,transcripts,cta:path.join(ASSETS,'cta.mp4'),output:path.join(dir,'reel.mp4'),fonts:path.join(HERE,'assets/fonts')};
       const specPath=path.join(dir,'spec.json');await fs.writeFile(specPath,JSON.stringify(spec));
+      await this.store.write(`jobs/${day}/status.json`,{status:'rendering',at:now(),format:script.format});
       logger.info(`[TALKING SCENE] Rendering final 1080x1920 reel for ${day}...`);
       const rendered=this.renderFn?await this.renderFn(spec):JSON.parse((await run('python3',[RENDERER,specPath],{timeout:600000,maxBuffer:1000000})).stdout.trim().split('\n').at(-1));
       const bytes=await fs.readFile(rendered.videoPath),digest=sha(bytes);

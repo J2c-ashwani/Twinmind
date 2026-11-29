@@ -5,6 +5,9 @@ import json, math, re, subprocess, sys, wave
 from PIL import Image, ImageDraw, ImageFont
 
 W, H, FPS = 1080, 1920, 24
+# Render's web worker also serves API traffic. Bound decoder, filter, and encoder
+# queues independently so auto-threading cannot consume the worker's memory.
+FFMPEG = ('ffmpeg', '-hide_banner', '-loglevel', 'error', '-filter_threads', '1', '-filter_complex_threads', '1')
 WHITE = (252, 252, 255)
 MINT = (165, 245, 212)
 GOLD = (255, 224, 102)
@@ -16,11 +19,12 @@ def run(args):
     subprocess.run(args, check=True)
 
 
-def probe_duration(path):
-    out = subprocess.check_output(
-        ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', str(path)]
-    )
-    return float(json.loads(out)['format']['duration'])
+def probe_duration(path, *, video=False):
+    args = ['ffprobe', '-v', 'error']
+    args += ['-select_streams', 'v:0', '-show_entries', 'stream=duration'] if video else ['-show_entries', 'format=duration']
+    info = json.loads(subprocess.check_output([*args, '-of', 'json', str(path)]))
+    track = info['streams'][0] if video else info['format']
+    return float(track['duration'])
 
 
 def words_of(transcript):
@@ -199,7 +203,6 @@ def main(spec_path):
         trim_start = round(max(0.0, start - 0.12), 3) if start > 0.22 else 0.0
         tail_pad = 0.18 if i == 0 else 0.45
         duration = max(1.0, min(12.0 - trim_start, (end - trim_start) + tail_pad))
-        durations.append(duration)
         bursts = group_word_bursts(ws, trim_start)
         accent_color = MINT if i == 0 else GOLD
 
@@ -209,84 +212,85 @@ def main(spec_path):
             vf_base = f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},crop=iw/1.07:ih/1.07:(iw-iw/1.07)/2:(ih-ih/1.07)*0.38,scale={W}:{H},setsar=1,fps={FPS}'
 
         target = tmp / f'scene-{i + 1}.mp4'
-        decode = subprocess.Popen(
-            [
-                'ffmpeg', '-hide_banner', '-loglevel', 'error',
-                '-ss', f'{trim_start:.3f}', '-i', str(source),
-                '-t', f'{duration:.3f}', '-vf', vf_base,
-                '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1',
-            ],
-            stdout=subprocess.PIPE,
-        )
-        encode = subprocess.Popen(
-            [
-                'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
-                '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', 'pipe:0',
-                '-ss', f'{trim_start:.3f}', '-i', str(source),
-                '-map', '0:v:0', '-map', '1:a:0', '-t', f'{duration:.3f}',
-                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
-                '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart',
-                str(target),
-            ],
-            stdin=subprocess.PIPE,
-        )
+        decode_args = [
+            *FFMPEG, '-threads', '1', '-ss', f'{trim_start:.3f}', '-i', str(source),
+            '-t', f'{duration:.3f}', '-vf', vf_base,
+            '-pix_fmt', 'rgb24', '-threads:v', '1', '-f', 'rawvideo', 'pipe:1',
+        ]
+        encode_args = [
+            *FFMPEG, '-y', '-threads', '1',
+            '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', 'pipe:0',
+            '-threads', '1', '-ss', f'{trim_start:.3f}', '-i', str(source),
+            '-map', '0:v:0', '-map', '1:a:0', '-t', f'{duration:.3f}',
+            '-c:v', 'libx264', '-threads:v', '1', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart',
+            str(target),
+        ]
         frame_size = W * H * 3
         frame_ix = 0
-        while True:
-            raw = decode.stdout.read(frame_size)
-            if len(raw) != frame_size:
-                break
-            local_t = frame_ix / FPS
-            frame_ix += 1
-            image = Image.frombytes('RGB', (W, H), raw).convert('RGBA')
-            overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-            d = ImageDraw.Draw(overlay)
-            if i == 0 and local_t < 4.2 and sticker_text:
-                draw_top_sticker(d, sticker_text, sticker_font)
-            active_burst = next((b for b in bursts if b[0]['start'] <= local_t <= b[-1]['end']), None)
-            if active_burst:
-                draw_kinetic_burst(d, active_burst, local_t, pop_font, pop_fallback, accent_color)
-            if i == 1 and local_t >= max(0.0, duration - 1.7):
-                draw_reveal_badge(d, badge_font)
-            composited = Image.alpha_composite(image, overlay).convert('RGB')
-            encode.stdin.write(composited.tobytes())
-        decode.stdout.close()
-        encode.stdin.close()
-        if decode.wait() != 0 or encode.wait() != 0:
-            raise RuntimeError('Caption/video rendering failed')
+        with subprocess.Popen(decode_args, stdout=subprocess.PIPE) as decode:
+            with subprocess.Popen(encode_args, stdin=subprocess.PIPE) as encode:
+                while True:
+                    raw = decode.stdout.read(frame_size)
+                    if len(raw) != frame_size:
+                        break
+                    local_t = frame_ix / FPS
+                    frame_ix += 1
+                    image = Image.frombytes('RGB', (W, H), raw)
+                    overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+                    d = ImageDraw.Draw(overlay)
+                    if i == 0 and local_t < 4.2 and sticker_text:
+                        draw_top_sticker(d, sticker_text, sticker_font)
+                    active_burst = next((b for b in bursts if b[0]['start'] <= local_t <= b[-1]['end']), None)
+                    if active_burst:
+                        draw_kinetic_burst(d, active_burst, local_t, pop_font, pop_fallback, accent_color)
+                    if i == 1 and local_t >= max(0.0, duration - 1.7):
+                        draw_reveal_badge(d, badge_font)
+                    image.paste(overlay, mask=overlay)
+                    encode.stdin.write(image.tobytes())
+        if not frame_ix or decode.returncode != 0 or encode.returncode != 0:
+            raise RuntimeError(f'Scene {i + 1}: caption export failed (decoder={decode.returncode}, encoder={encode.returncode})')
         normalized.append(target)
+        durations.append(probe_duration(target, video=True))
 
     dialogue_total = sum(durations)
     sfx_path = tmp / 'sound_design.wav'
     synthesize_sound_bed(dialogue_total, durations[0], sfx_path)
 
-    cta_path = Path(spec['cta'])
-    cta_actual = probe_duration(cta_path)
-    cta_dur = min(1.5, cta_actual)
-    normalized.append(cta_path)
-    durations.append(cta_dur)
+    # Encode the CTA by itself so the final mux can copy the three video streams.
+    cta_target = tmp / 'cta.mp4'
+    run([
+        *FFMPEG, '-y', '-threads', '1', '-i', str(spec['cta']),
+        '-vf', f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}',
+        '-c:v', 'libx264', '-threads:v', '1', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
+        str(cta_target),
+    ])
+    normalized.append(cta_target)
+    durations.append(probe_duration(cta_target, video=True))
 
-    args = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y']
-    for p in normalized:
-        args += ['-i', str(p)]
-    sfx_idx = len(normalized)
+    # Use measured video durations to keep audio and cuts aligned to actual frames.
+    manifest = tmp / 'scenes.ffconcat'
+    manifest.write_text('ffconcat version 1.0\n' + ''.join(
+        f'file {scene.name}\nduration {duration:.6f}\n'
+        for scene, duration in zip(normalized, durations)
+    ))
+    args = [*FFMPEG, '-y', '-f', 'concat', '-safe', '1', '-i', str(manifest)]
+    for scene in normalized:
+        args += ['-vn', '-i', str(scene)]
     args += ['-i', str(sfx_path)]
 
-    filters, v_pins, a_pins = [], [], []
-    for i, dur in enumerate(durations):
-        filters.append(f'[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},format=yuv420p[v{i}]')
-        filters.append(f'[{i}:a]aresample=48000,apad,atrim=duration={dur:.3f},asetpts=PTS-STARTPTS[a{i}]')
-        v_pins.append(f'[v{i}]')
-        a_pins.append(f'[a{i}]')
-
-    filters.append(''.join(v_pins) + f'concat=n={len(v_pins)}:v=1:a=0[vout]')
-    filters.append(''.join(a_pins) + f'concat=n={len(a_pins)}:v=0:a=1[speech]')
-    filters.append(f'[{sfx_idx}:a]aresample=48000,apad,atrim=duration={dialogue_total + cta_dur:.3f}[bed]')
+    filters = [
+        f'[{index}:a]aresample=48000,apad,atrim=duration={duration:.6f},asetpts=PTS-STARTPTS[a{index}]'
+        for index, duration in enumerate(durations, start=1)
+    ]
+    audio_inputs = ''.join(f'[a{index}]' for index in range(1, len(normalized) + 1))
+    filters.append(audio_inputs + f'concat=n={len(normalized)}:v=0:a=1[speech]')
+    filters.append(f'[{len(normalized) + 1}:a]aresample=48000,apad,atrim=duration={sum(durations):.6f}[bed]')
     filters.append('[speech][bed]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.2:LRA=8[aout]')
     args += [
         '-filter_complex', ';'.join(filters),
-        '-map', '[vout]', '-map', '[aout]',
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+        '-map', '0:v:0', '-map', '[aout]', '-c:v', 'copy',
         '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart',
         str(out),
     ]

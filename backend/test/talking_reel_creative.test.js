@@ -123,6 +123,53 @@ test('script validator caps Scene 2 at 20 words under viralGate so 10s extension
   assert.throws(()=>validateTalkingScript(bloated,{date:viralStoryScript.date,viralGate:true}),/Scene 2 exceeds 10s extension/);
 });
 
+test('Supernova retries two rejected drafts and reuses the accepted short script', async () => {
+  const day = '2026-11-28';
+  const shortScript = {
+    ...viralStoryScript,
+    hook: 'Why did she say she was fine?',
+    scenes: [
+      {turns:[
+        {speaker:'LEFT',text:'Why did you say you were fine?'},
+        {speaker:'RIGHT',text:"Because I didn't want you to worry."},
+      ]},
+      {turns:[
+        {speaker:'LEFT',text:'Then what changed?'},
+        {speaker:'RIGHT',text:'TwinGenie asked what I actually needed from you.'},
+      ]},
+    ],
+  };
+  const files = new Map();
+  const jobStore = {
+    async init(){},
+    async read(key){return files.get(key) || null;},
+    async create(key,value){
+      if(files.has(key))return false;
+      files.set(key,value);
+      return true;
+    },
+    async recentTopics(){return [];},
+  };
+  const prompts = [];
+  const service = new TalkingReelService({
+    jobStore,
+    requestJson: async (prompt) => {
+      prompts.push(prompt);
+      if(prompts.length >= 3)return shortScript;
+      const rejected = structuredClone(shortScript);
+      rejected.scenes[1].turns[1].text = 'Someone asked what I actually needed from you.';
+      return rejected;
+    },
+  });
+
+  const approved = await service.script(day);
+  assert.match(prompts[0], /exact name "TwinGenie" aloud/);
+  assert.match(prompts[2], /TwinGenie must have a spoken role/);
+  assert.equal(approved.date, day);
+  assert.deepEqual(await service.script(day), approved);
+  assert.equal(prompts.length, 3);
+});
+
 test('TalkingReelService polls async background Vertex interactions and slices combined Scene 2 extension',async()=>{
   const docs=new Map();
   const blobs=new Map();
