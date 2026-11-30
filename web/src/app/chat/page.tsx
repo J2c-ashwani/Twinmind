@@ -275,6 +275,12 @@ function ChatContent() {
             // Check if it's a limit error
             const errorMessage = error?.message || String(error);
             const isLimitError = errorMessage.includes('limit reached') || errorMessage.includes('429');
+            const isValidationError = errorMessage.includes('Maximum 5000') || errorMessage.includes('too long') || errorMessage.includes('cannot be empty');
+
+            if (isValidationError) {
+                setMessages(prev => prev.filter(m => m.id !== userMessage.id))
+                setInput(prev => prev || userMessage.message)
+            }
 
             const now = new Date();
             const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
@@ -286,7 +292,9 @@ function ChatContent() {
                 user_id: '',
                 message: isLimitError
                     ? `🚫 **Daily message limit reached!**\n\nYou've used all 10 free messages today. Come back tomorrow or upgrade to Pro for unlimited messages!${resetTimeMessage}\n\n[Upgrade to Pro →](/subscription)`
-                    : "Sorry, I couldn't process that message. Please try again.",
+                    : isValidationError
+                        ? `⚠️ ${errorMessage}`
+                        : "Sorry, I couldn't process that message. Please try again.",
                 sender: 'ai',
                 mode: currentMode,
                 created_at: new Date().toISOString()
@@ -573,7 +581,15 @@ function ChatContent() {
                             </div>
                         )}
 
-                        <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl p-2">
+                        {input.length >= 4000 && (
+                            <div className={`text-right text-xs mb-1.5 ${input.length > 5000 ? 'text-red-400 font-medium' : 'text-amber-300/80'}`}>
+                                {input.length > 5000
+                                    ? `${input.length} / 5000 (Maximum 5000 characters exceeded)`
+                                    : `${input.length} / 5000`}
+                            </div>
+                        )}
+
+                        <div className={`flex items-center gap-2 bg-white/5 border rounded-xl p-2 ${input.length > 5000 ? 'border-red-500/70' : 'border-white/10'}`}>
                             <button
                                 onClick={() => setShowEmojiPicker(!showEmojiPicker)}
                                 className="p-2 hover:bg-white/10 rounded-lg transition-colors text-white/50 hover:text-white"

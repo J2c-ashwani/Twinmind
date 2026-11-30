@@ -263,7 +263,9 @@ export function detectEmotionalContent(message) {
         'sad', 'happy', 'angry', 'anxious', 'worried', 'scared', 'afraid',
         'love', 'hate', 'hurt', 'pain', 'joy', 'excited',
         'depressed', 'lonely', 'frustrated', 'stressed',
-        'proud', 'ashamed', 'guilty', 'grateful'
+        'proud', 'ashamed', 'guilty', 'grateful',
+        'misunderstood', 'argument', 'arguments', 'arguing', 'conflict',
+        'blamed', 'tension', 'overthinking', 'exhausted', 'relationship', 'breakup'
     ];
 
     const lowerMessage = message.toLowerCase();

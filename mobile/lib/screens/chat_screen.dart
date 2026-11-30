@@ -22,6 +22,8 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  static const int _maxMessageLength = 5000;
+
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -45,6 +47,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _messageController.addListener(_onMessageChanged);
     _initializeChat();
 
     // Check for conversation ID in route arguments (for deep linking)
@@ -261,19 +264,44 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  void _onMessageChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _restoreDraft(String messageText) {
+    if (_messageController.text.isEmpty) {
+      _messageController
+        ..text = messageText
+        ..selection = TextSelection.fromPosition(
+          TextPosition(offset: messageText.length),
+        );
+    }
+  }
+
   Future<void> _sendMessage([String? customText, String? starterVariant]) async {
     final messageText = (customText ?? _messageController.text).trim();
     if (messageText.isEmpty || _isLoading) return;
+
+    if (messageText.length > _maxMessageLength) {
+      _showError(
+        'Message too long. Maximum $_maxMessageLength characters (${messageText.length} entered). Please shorten it or send in parts.',
+      );
+      return;
+    }
 
     if (customText == null) {
       _messageController.clear();
     }
 
+    final optimisticId = DateTime.now().microsecondsSinceEpoch.toString();
+
     setState(() {
       _messages.insert(
           0,
           ChatMessage(
-            id: DateTime.now().toString(),
+            id: optimisticId,
             message: messageText,
             sender: 'user',
             mode: _currentMode,
@@ -350,14 +378,25 @@ class _ChatScreenState extends State<ChatScreen> {
       ReviewService.checkAndPromptReview();
     } on RateLimitException {
       setState(() {
+        _messages.removeWhere((msg) => msg.id == optimisticId);
+        if (customText == null) _restoreDraft(messageText);
         _isLoading = false;
       });
       _showUpgradeDialog();
-    } catch (e) {
+    } on HttpException catch (e) {
       setState(() {
+        _messages.removeWhere((msg) => msg.id == optimisticId);
+        if (customText == null) _restoreDraft(messageText);
         _isLoading = false;
       });
-      _showError(e.toString());
+      _showError(e.message);
+    } catch (e) {
+      setState(() {
+        _messages.removeWhere((msg) => msg.id == optimisticId);
+        if (customText == null) _restoreDraft(messageText);
+        _isLoading = false;
+      });
+      _showError(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -593,9 +632,20 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            style: const TextStyle(color: Colors.white),
+          ),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+        ),
+      );
   }
 
   @override
@@ -816,13 +866,46 @@ class _ChatScreenState extends State<ChatScreen> {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
+                      if (_messageController.text.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                              left: 8, right: 8, bottom: 6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                _messageController.text.length >
+                                        _maxMessageLength
+                                    ? '${_messageController.text.length} / $_maxMessageLength (Too long)'
+                                    : '${_messageController.text.length} / $_maxMessageLength',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: _messageController.text.length >
+                                          _maxMessageLength
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
+                                  color: _messageController.text.length >
+                                          _maxMessageLength
+                                      ? Colors.redAccent
+                                      : _messageController.text.length >= 4200
+                                          ? Colors.amberAccent
+                                          : Colors.white38,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(25),
-                          border:
-                              Border.all(color: Colors.white.withOpacity(0.2)),
+                          border: Border.all(
+                            color: _messageController.text.length >
+                                    _maxMessageLength
+                                ? Colors.redAccent
+                                : Colors.white.withOpacity(0.2),
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -1441,6 +1524,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _messageController.removeListener(_onMessageChanged);
     _messageController.dispose();
     _scrollController.dispose();
     _focusNode.dispose();

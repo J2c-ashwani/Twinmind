@@ -33,6 +33,23 @@ class ApiService {
     _token = token;
   }
 
+  @visibleForTesting
+  static String parseErrorMessage(String body, String fallback) {
+    try {
+      final decoded = json.decode(body);
+      if (decoded is Map<String, dynamic>) {
+        final msg = decoded['error'] ?? decoded['message'];
+        if (msg is String && msg.trim().isNotEmpty) {
+          return msg.trim();
+        }
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
+  String _extractErrorMessage(http.Response response, String fallback) =>
+      parseErrorMessage(response.body, fallback);
+
   Map<String, String> get _headers {
     // Dynamically get the latest token from Supabase SDK
     // This handles auto-refresh automatically
@@ -244,7 +261,10 @@ class ApiService {
       final data = json.decode(response.body);
       return data['conversation'];
     }
-    throw Exception('Failed to create conversation');
+    throw HttpException(
+      _extractErrorMessage(response, 'Failed to create conversation'),
+      response.statusCode,
+    );
   }
 
   Future<List<dynamic>> getConversationMessages(String id) async {
@@ -256,7 +276,10 @@ class ApiService {
       final data = json.decode(response.body);
       return data['messages'] ?? [];
     }
-    throw Exception('Failed to load messages');
+    throw HttpException(
+      _extractErrorMessage(response, 'Failed to load messages'),
+      response.statusCode,
+    );
   }
 
   Future<void> deleteConversation(String id) async {
@@ -265,7 +288,10 @@ class ApiService {
       headers: _headers,
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to delete conversation');
+      throw HttpException(
+        _extractErrorMessage(response, 'Failed to delete conversation'),
+        response.statusCode,
+      );
     }
   }
 
@@ -275,7 +301,10 @@ class ApiService {
       headers: _headers,
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to clear chat history');
+      throw HttpException(
+        _extractErrorMessage(response, 'Failed to clear chat history'),
+        response.statusCode,
+      );
     }
   }
 
@@ -337,9 +366,17 @@ class ApiService {
       return json.decode(response.body);
     }
     if (response.statusCode == 429) {
-      throw RateLimitException();
+      throw RateLimitException(
+        _extractErrorMessage(
+          response,
+          'Rate limit exceeded. Please upgrade to Pro for unlimited access.',
+        ),
+      );
     }
-    throw Exception('Failed to send message');
+    throw HttpException(
+      _extractErrorMessage(response, 'Failed to send message'),
+      response.statusCode,
+    );
   }
 
   /// Track funnel and activation events

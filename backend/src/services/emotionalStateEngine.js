@@ -65,8 +65,8 @@ const EMOTIONAL_EVENTS = {
         example_response: "You are more capable than you think. I believe in you."
     },
     anger: {
-        keywords: ['angry', 'pissed', 'furious', 'annoyed', 'frustrated'],
-        phrases: ['i can\'t stand this', 'this makes me so mad', 'i want to scream'],
+        keywords: ['angry', 'pissed', 'furious', 'annoyed', 'frustrated', 'argument', 'arguments', 'arguing', 'fighting', 'conflict', 'blamed'],
+        phrases: ['i can\'t stand this', 'this makes me so mad', 'i want to scream', 'labeled as the only one'],
         score: 8,
         updates: {
             emotional_valence: -8
@@ -76,8 +76,8 @@ const EMOTIONAL_EVENTS = {
         example_response: "Take a breath. Tell me what happened, I'm listening."
     },
     stress: {
-        keywords: ['stress', 'overwhelmed', 'pressure', 'anxious', 'anxiety', 'panic'],
-        phrases: ['too much going on', 'i can\'t manage', 'i feel overloaded'],
+        keywords: ['stress', 'overwhelmed', 'pressure', 'anxious', 'anxiety', 'panic', 'misunderstood', 'overthinking', 'exhausted', 'tension'],
+        phrases: ['too much going on', 'i can\'t manage', 'i feel overloaded', 'understood incorrectly', 'my fault'],
         score: 10,
         updates: {
             vulnerability_level: 6,
@@ -736,7 +736,8 @@ function analyzeMessageForMetrics(message, isEmotional, hasGoals, conversationHi
 
     // User shares emotion (+5)
     const emotionPhrases = ['i feel', 'i felt', 'feeling', 'makes me feel', 'it hurts',
-        'i\'m happy', 'i\'m sad', 'i\'m angry', 'i\'m scared'];
+        'i\'m happy', 'i\'m sad', 'i\'m angry', 'i\'m scared',
+        'misunderstood', 'understood incorrectly', 'argument', 'arguments', 'arguing', 'conflict', 'blamed', 'tension'];
     if (emotionPhrases.some(phrase => lowerMessage.includes(phrase))) {
         changes.openness_level = (changes.openness_level || 0) + 5;
     }
@@ -789,9 +790,9 @@ function analyzeMessageForMetrics(message, isEmotional, hasGoals, conversationHi
         changes.vulnerability_level = (changes.vulnerability_level || 0) + 10;
     }
 
-    // Mentions loneliness (+7)
+    // Mentions loneliness or feeling misunderstood (+7)
     const lonelinessPhrases = ['lonely', 'alone', 'no one understands', 'nobody cares',
-        'have no friends', 'isolated', 'no one to talk to'];
+        'have no friends', 'isolated', 'no one to talk to', 'misunderstood', 'understood incorrectly', 'nobody listens'];
     if (lonelinessPhrases.some(phrase => lowerMessage.includes(phrase))) {
         changes.vulnerability_level = (changes.vulnerability_level || 0) + 7;
     }
@@ -816,8 +817,14 @@ function analyzeMessageForMetrics(message, isEmotional, hasGoals, conversationHi
     // Daily use (+3) - tracked server-side based on consecutive days
     // This will be added in the main update function
 
+    const historyCount = typeof conversationHistory === 'number'
+        ? conversationHistory
+        : Array.isArray(conversationHistory)
+            ? conversationHistory.length
+            : 0;
+
     // Long session (+5) - message length and conversation depth
-    if (message.length > 300 || (Array.isArray(conversationHistory) && conversationHistory.length > 5)) {
+    if (message.length > 300 || historyCount > 5) {
         changes.engagement_frequency = (changes.engagement_frequency || 0) + 5;
     }
 
@@ -857,11 +864,11 @@ function analyzeMessageForMetrics(message, isEmotional, hasGoals, conversationHi
     // ========== RELATIONSHIP DEPTH SCORING ==========
 
     // Deep conversation (length + depth)
-    if (message.length > 200) {
+    if (message.length > 200 || lowerMessage.includes('relationship') || lowerMessage.includes('partner')) {
         changes.relationship_depth = (changes.relationship_depth || 0) + 1;
     }
 
-    if (conversationHistory > 20) {
+    if (historyCount > 20) {
         changes.relationship_depth = (changes.relationship_depth || 0) + 2;
     }
 
@@ -1011,9 +1018,13 @@ function calculateWeightedScore(metrics) {
  */
 function determineEmotionalState(metrics, currentState = 'new_user') {
 
-    // ========== DETACHMENT DETECTION (HIGHEST PRIORITY) ==========
-    // Can happen from any state if engagement drops
-    if (metrics.engagement_frequency < 10) {
+    // ========== DETACHMENT DETECTION (HIGHEST PRIORITY FOR BONDED+ USERS) ==========
+    // Brand-new users start with engagement_frequency = 0 and must not drop straight to 'detaching' on turn 1.
+    if (
+        currentState !== EMOTIONAL_STATES.NEW_USER &&
+        currentState !== EMOTIONAL_STATES.DETACHING &&
+        metrics.engagement_frequency < 10
+    ) {
         return EMOTIONAL_STATES.DETACHING;
     }
 

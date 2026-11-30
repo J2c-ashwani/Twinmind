@@ -6,12 +6,21 @@ import logger from "../config/logger.js";
  * — Supports Twin modes without breaking tone.
  */
 
-// Keywords that signal strong Gen Z language
+// Strong Gen-Z slang terms & phrases matched on whole-word boundaries (never substrings like "fr" in "from")
 const GENZ_KEYWORDS = [
     "fr", "ngl", "lowkey", "highkey", "bro", "brooo", "bestie", "slay", "bussin",
-    "fire", "mid", "cap", "no cap", "bet", "vibes", "ate", "giving", "cringe",
-    "ick", "valid", "let’s gooo", "w", "l", "deadass"
+    "no cap", "vibes", "cringe", "ick", "let’s gooo", "let's gooo", "deadass",
+    "delulu", "rizz", "finna"
 ];
+
+function escapeRegExp(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const GENZ_KEYWORD_REGEXES = GENZ_KEYWORDS.map((keyword) => ({
+    keyword,
+    regex: new RegExp(`(?:^|[^\\p{L}\\p{N}_])${escapeRegExp(keyword)}(?:$|[^\\p{L}\\p{N}_])`, "iu"),
+}));
 
 // Light slang options (minimal, safe)
 const SLANG_REPLACEMENTS = {
@@ -28,15 +37,38 @@ const SLANG_REPLACEMENTS = {
 const SENSITIVE_EMOTIONS = ["sad", "hurt", "anxious", "angry", "depressed"];
 
 /**
- * Detect Gen Z usage from user message
+ * Determine whether a user's onboarding profile indicates a reserved/formal style.
  */
-export function detectGenZUsage(message) {
-    const lower = message.toLowerCase();
+export function isFormalCommunicationStyle(communicationStyle) {
+    if (!communicationStyle || typeof communicationStyle !== "object") return false;
+    const formality = String(communicationStyle.formality || "").toLowerCase();
+    const tone = String(communicationStyle.tone || "").toLowerCase();
+    const expressiveness = String(communicationStyle.expressiveness || "").toLowerCase();
+    return (
+        formality.includes("high") ||
+        formality.includes("formal") ||
+        tone.includes("reserved") ||
+        tone.includes("serious") ||
+        tone.includes("professional") ||
+        expressiveness.includes("reserved")
+    );
+}
 
-    const matches = GENZ_KEYWORDS.filter(key => lower.includes(key));
+/**
+ * Detect Gen Z usage from user message using whole-word boundary matching.
+ * Respects formal/reserved communication profiles by requiring clear multi-term usage.
+ */
+export function detectGenZUsage(message = "", communicationStyle = null) {
+    const text = String(message || "");
+    const matches = GENZ_KEYWORD_REGEXES
+        .filter(({ regex }) => regex.test(text))
+        .map(({ keyword }) => keyword);
+
+    const isFormalProfile = isFormalCommunicationStyle(communicationStyle);
+    const isGenZ = isFormalProfile ? matches.length >= 2 : matches.length > 0;
 
     return {
-        isGenZ: matches.length > 0,
+        isGenZ,
         confidence: Math.min(matches.length / 5, 1), // 0–1 scale
         indicators: matches,
     };
@@ -45,10 +77,13 @@ export function detectGenZUsage(message) {
 /**
  * Mirror user's Gen Z style safely (no cringe)
  */
-export function mirrorUserStyle(userMessage, aiMessage) {
-    const detection = detectGenZUsage(userMessage);
+export function mirrorUserStyle(userMessage, aiMessage, options = {}) {
+    const { communicationStyle = null } = options;
+    const detection = detectGenZUsage(userMessage, communicationStyle);
 
-    if (!detection.isGenZ) return aiMessage;
+    if (!detection.isGenZ || isFormalCommunicationStyle(communicationStyle)) {
+        return aiMessage;
+    }
 
     let output = aiMessage;
 
@@ -56,9 +91,10 @@ export function mirrorUserStyle(userMessage, aiMessage) {
     output = output.replace(/\bI understand\b/gi, "I feel you");
     output = output.replace(/\bhonestly\b/gi, "ngl");
 
-    // If user used "fr", end with "fr" only when natural
+    // If user used standalone "fr", mirror only at the end of a non-question sentence
     if (detection.indicators.includes("fr")) {
-        if (!output.toLowerCase().includes("fr")) {
+        const trimmed = output.trim();
+        if (!/\bfr\b/i.test(output) && trimmed.length > 0 && !trimmed.endsWith("?")) {
             output += " fr";
         }
     }
@@ -70,13 +106,15 @@ export function mirrorUserStyle(userMessage, aiMessage) {
  * Light Gen Z enhancement inside the Twin response AFTER sanitization
  */
 export function addGenZFlair(aiResponse, options = {}) {
-    const { userMessage = "", emotion = "neutral" } = options;
+    const { userMessage = "", emotion = "neutral", communicationStyle = null } = options;
 
-    const detection = detectGenZUsage(userMessage);
+    const detection = detectGenZUsage(userMessage, communicationStyle);
     const isSensitive = SENSITIVE_EMOTIONS.includes(emotion);
 
-    // If user is not Gen Z or emotion is sensitive → return unchanged
-    if (!detection.isGenZ || isSensitive) return aiResponse;
+    // If user is not Gen Z, formal/reserved, or emotion is sensitive → return unchanged
+    if (!detection.isGenZ || isSensitive || isFormalCommunicationStyle(communicationStyle)) {
+        return aiResponse;
+    }
 
     let modified = aiResponse;
 
@@ -165,6 +203,7 @@ If user uses Gen Z slang, mirror lightly:
 
 export default {
     detectGenZUsage,
+    isFormalCommunicationStyle,
     mirrorUserStyle,
     addGenZFlair,
     convertToGenZ,

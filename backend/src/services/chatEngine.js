@@ -284,7 +284,8 @@ export async function generateChatResponse(
         const conversationHistory = formatHistoryWithModeContext(recentChats?.data || [], mode);
 
         /* 2. GEN Z DETECTION */
-        const genZ = detectGenZUsage(userMessage);
+        const communicationStyle = personality?.personality_json?.communication_style || null;
+        const genZ = detectGenZUsage(userMessage, communicationStyle);
 
         /* 3. CROSS-SESSION SEMANTIC MEMORY RETRIEVAL */
         const trimmedMessage = String(userMessage || '').trim();
@@ -378,7 +379,7 @@ Mirror lightly: "bro", "fr", "ngl", emojis — but avoid slang if user is sad/an
         const emotion = detectEmotion(userMessage);
 
         if (genZ.isGenZ && (emotion === "neutral" || emotion === "excited")) {
-            aiMessage = mirrorUserStyle(userMessage, aiMessage);
+            aiMessage = mirrorUserStyle(userMessage, aiMessage, { communicationStyle });
         }
 
 
@@ -528,7 +529,8 @@ export async function* generateStreamingChatResponse(
 
         const conversationHistory = formatHistoryWithModeContext(recentChats?.data || [], mode);
 
-        const genZ = detectGenZUsage(userMessage);
+        const communicationStyle = personality?.personality_json?.communication_style || null;
+        const genZ = detectGenZUsage(userMessage, communicationStyle);
 
         const trimmedMessage = String(userMessage || '').trim();
         const shouldFetchMemory = trimmedMessage.length >= 8;
@@ -612,7 +614,7 @@ export async function* generateStreamingChatResponse(
         const emotion = detectEmotion(userMessage);
 
         if (genZ.isGenZ && (emotion === "neutral" || emotion === "excited")) {
-            accumulated = mirrorUserStyle(userMessage, accumulated);
+            accumulated = mirrorUserStyle(userMessage, accumulated, { communicationStyle });
         }
 
         // Background persistence (non-blocking)
