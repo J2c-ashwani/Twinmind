@@ -158,83 +158,86 @@ router.post('/generate', authenticateUser, async (req, res) => {
                 a.answer_text
         }));
 
-        // Generate personality
+        // Generate baseline personality immediately (< 1s) while AI enrichment completes in background
         const result = await generatePersonality(userId, formattedAnswers, {
             name: user?.full_name,
             email: user?.email
-        });
+        }, { awaitAiEnrichment: false });
 
         // -------------------------------------------------------------
-        // AUTO-INITIATE CONVERSATION & SEND WELCOME EMAIL (Async / Non-blocking)
+        // SEED INITIAL CONVERSATION SYNCHRONOUSLY SO CHAT LOADS READY
         // -------------------------------------------------------------
-        setImmediate(async () => {
-            try {
-                // 1. Check if user already has an active conversation
-                const { data: existingConvs } = await supabaseAdmin
+        try {
+            const { data: existingConvs } = await supabaseAdmin
+                .from('conversations')
+                .select('id')
+                .eq('user_id', userId)
+                .order('created_at', { ascending: false })
+                .limit(1);
+
+            let conversationId;
+            if (!existingConvs || existingConvs.length === 0) {
+                const nowIso = new Date().toISOString();
+                const { data: newConv, error: convError } = await supabaseAdmin
                     .from('conversations')
-                    .select('id')
-                    .eq('user_id', userId)
-                    .order('created_at', { ascending: false })
-                    .limit(1);
+                    .insert([{
+                        user_id: userId,
+                        title: 'Meeting Your Twin',
+                        created_at: nowIso,
+                        updated_at: nowIso
+                    }])
+                    .select()
+                    .single();
 
-                let conversationId;
-                if (!existingConvs || existingConvs.length === 0) {
-                    const { data: newConv, error: convError } = await supabaseAdmin
-                        .from('conversations')
-                        .insert([{
-                            user_id: userId,
-                            title: 'Meeting Your Twin',
-                            created_at: new Date().toISOString(),
-                            updated_at: new Date().toISOString()
-                        }])
-                        .select()
-                        .single();
-
-                    if (!convError && newConv) {
-                        conversationId = newConv.id;
-                    }
-                } else {
-                    conversationId = existingConvs[0].id;
+                if (!convError && newConv) {
+                    conversationId = newConv.id;
                 }
+            } else {
+                conversationId = existingConvs[0].id;
+            }
 
-                // 2. Check if user has any messages in chat_history
-                const { count } = await supabaseAdmin
+            const { count } = await supabaseAdmin
+                .from('chat_history')
+                .select('id', { count: 'exact', head: true })
+                .eq('user_id', userId);
+
+            if ((count === 0 || count === null) && conversationId) {
+                const firstName = user?.full_name ? user.full_name.split(' ')[0] : 'there';
+                const openingMsg = `Hey ${firstName}, I'm your AI Twin. 🪞\n\nI've built your initial profile from the way you answered the questions.\n\nWhat would you like to explore first?`;
+
+                await supabaseAdmin
                     .from('chat_history')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('user_id', userId);
+                    .insert([{
+                        user_id: userId,
+                        conversation_id: conversationId,
+                        sender: 'ai',
+                        message: openingMsg,
+                        mode: 'normal',
+                        created_at: new Date().toISOString()
+                    }]);
 
-                if ((count === 0 || count === null) && conversationId) {
-                    const firstName = user?.full_name ? user.full_name.split(' ')[0] : 'there';
-                    const openingMsg = `Hey ${firstName}, I'm your AI Twin. 🪞\n\nI've built your initial profile from the way you answered the questions.\n\nWhat would you like to explore first?`;
+                logger.info(`✅ Twin Opening Message seeded for user ${userId} in conversation ${conversationId}`);
+            }
+        } catch (seedError) {
+            logger.warn('Failed synchronous onboarding conversation seeding:', seedError.message);
+        }
 
-                    await supabaseAdmin
-                        .from('chat_history')
-                        .insert([{
-                            user_id: userId,
-                            conversation_id: conversationId,
-                            sender: 'ai',
-                            message: openingMsg,
-                            mode: 'normal',
-                            created_at: new Date().toISOString()
-                        }]);
-
-                    logger.info(`✅ Twin Opening Message seeded for user ${userId} in conversation ${conversationId}`);
-                }
-
-                // 3. Send automated welcome email if user has email
-                if (user?.email) {
+        // Send automated welcome email in background (non-blocking)
+        if (user?.email) {
+            setImmediate(async () => {
+                try {
                     await emailService.sendWelcomeEmail({
                         email: user.email,
                         name: user.full_name,
-                        twinName: result?.profile?.twin_name,
-                        twinSummary: result?.profile?.personality_summary,
-                        archetype: result?.profile?.archetype
+                        twinName: result?.twinName,
+                        twinSummary: result?.twinSummary,
+                        archetype: result?.personality?.personality_json?.archetype
                     });
+                } catch (emailError) {
+                    logger.warn('Failed background welcome email:', emailError.message);
                 }
-            } catch (bgError) {
-                logger.warn('Failed background onboarding actions (welcome email / chat seeding):', bgError.message);
-            }
-        });
+            });
+        }
 
         res.json(result);
 

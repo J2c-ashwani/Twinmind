@@ -74,13 +74,72 @@ Background: {background}
 `;
 
 /**
+ * Background / optional LLM enrichment for a saved deterministic baseline profile.
+ */
+async function enrichPersonalityWithAI(userId, deterministicProfile, resolvedAnswers, resolvedUserData) {
+    try {
+        const formattedAnswers = resolvedAnswers
+            .map((a, i) => `Q${i + 1}: ${a.question || a.question_text || ''}\nA: ${a.answer || a.selected_option || ''}`)
+            .join('\n\n');
+
+        const prompt = PERSONALITY_GENERATION_PROMPT
+            .replace('{answers}', formattedAnswers)
+            .replace('{name}', resolvedUserData.name || resolvedUserData.full_name || 'User')
+            .replace('{background}', resolvedUserData.background || 'Not provided');
+
+        const systemPrompt = "You are an expert psychologist. Return valid JSON only.";
+
+        // Request structured JSON using the unified object contract
+        const aiResponse = await aiService.generateChatResponse({
+            systemPrompt,
+            userMessage: prompt,
+            taskType: 'personality_core',
+            responseFormat: 'json'
+        });
+
+        if (aiResponse && aiResponse.success && aiResponse.parsed) {
+            const enrichedJSON = {
+                ...deterministicProfile,
+                ...aiResponse.parsed,
+                big_five: aiResponse.parsed.big_five || deterministicProfile.big_five
+            };
+            const aiModelUsed = aiResponse.provider || 'ai_enriched';
+
+            await supabaseAdmin
+                .from('personality_profiles')
+                .update({
+                    personality_json: enrichedJSON,
+                    twin_summary: enrichedJSON.summary || deterministicProfile.twin_summary,
+                    ai_model: aiModelUsed,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('user_id', userId);
+
+            logger.info(`✨ Personality enriched by AI provider: ${aiModelUsed}`);
+            return {
+                personality_json: enrichedJSON,
+                twin_summary: enrichedJSON.summary || deterministicProfile.twin_summary,
+                aiModelUsed
+            };
+        }
+
+        logger.warn(`⚠️ AI enrichment returned non-JSON or unavailable. Baseline profile is active.`);
+        return null;
+    } catch (aiErr) {
+        logger.warn(`⚠️ AI enrichment skipped (${aiErr.message}). Baseline profile is active.`);
+        return null;
+    }
+}
+
+/**
  * ============================
  * GENERATE PERSONALITY PROFILE
  * ============================
  */
-export async function generatePersonality(userId, answers, userData = {}) {
+export async function generatePersonality(userId, answers, userData = {}, options = {}) {
     try {
         logger.info(`🧠 Generating personality for user ${userId}`);
+        const { awaitAiEnrichment = false } = options;
 
         // Resilience: If answers is omitted or passed as userData object, fetch answers from DB
         let resolvedAnswers = answers;
@@ -104,7 +163,7 @@ export async function generatePersonality(userId, answers, userData = {}) {
         let finalPersonalityJSON = deterministicProfile;
         let aiModelUsed = 'deterministic_baseline';
 
-        // STEP 2: Persist deterministic baseline FIRST so onboarding NEVER fails!
+        // STEP 2: Persist deterministic baseline FIRST so onboarding NEVER hangs or fails!
         const { data: initialProfile, error: saveError } = await supabaseAdmin
             .from('personality_profiles')
             .upsert({
@@ -126,56 +185,42 @@ export async function generatePersonality(userId, answers, userData = {}) {
 
         logger.info(`✅ Baseline personality profile secured for user ${userId}`);
 
-        // STEP 3: Optional AI Enrichment (Graceful Degradation)
-        try {
-            const formattedAnswers = resolvedAnswers
-                .map((a, i) => `Q${i + 1}: ${a.question || a.question_text || ''}\nA: ${a.answer || a.selected_option || ''}`)
-                .join('\n\n');
+        let returnedProfile = initialProfile;
 
-            const prompt = PERSONALITY_GENERATION_PROMPT
-                .replace('{answers}', formattedAnswers)
-                .replace('{name}', resolvedUserData.name || resolvedUserData.full_name || 'User')
-                .replace('{background}', resolvedUserData.background || 'Not provided');
-
-            const systemPrompt = "You are an expert psychologist. Return valid JSON only.";
-
-            // Request structured JSON using the unified object contract
-            const aiResponse = await aiService.generateChatResponse({
-                systemPrompt,
-                userMessage: prompt,
-                taskType: 'personality_core',
-                responseFormat: 'json'
-            });
-
-            if (aiResponse && aiResponse.success && aiResponse.parsed) {
-                finalPersonalityJSON = {
-                    ...deterministicProfile,
-                    ...aiResponse.parsed,
-                    big_five: aiResponse.parsed.big_five || deterministicProfile.big_five
+        // STEP 3: AI Enrichment — synchronous only when explicitly requested (e.g. /regenerate),
+        // non-blocking background during onboarding so users reach chat in ~1s instead of hanging ~26s.
+        if (awaitAiEnrichment) {
+            const enriched = await enrichPersonalityWithAI(
+                userId,
+                deterministicProfile,
+                resolvedAnswers,
+                resolvedUserData
+            );
+            if (enriched) {
+                aiModelUsed = enriched.aiModelUsed;
+                returnedProfile = {
+                    ...initialProfile,
+                    personality_json: enriched.personality_json,
+                    twin_summary: enriched.twin_summary,
+                    ai_model: aiModelUsed
                 };
-                aiModelUsed = aiResponse.provider || 'ai_enriched';
-
-                await supabaseAdmin
-                    .from('personality_profiles')
-                    .update({
-                        personality_json: finalPersonalityJSON,
-                        twin_summary: finalPersonalityJSON.summary || twinSummary,
-                        ai_model: aiModelUsed,
-                        updated_at: new Date().toISOString()
-                    })
-                    .eq('user_id', userId);
-
-                logger.info(`✨ Personality enriched by AI provider: ${aiModelUsed}`);
-            } else {
-                logger.warn(`⚠️ AI enrichment returned non-JSON or unavailable. Baseline profile is active.`);
             }
-        } catch (aiErr) {
-            logger.warn(`⚠️ AI enrichment skipped (${aiErr.message}). Baseline profile is active.`);
+        } else {
+            setImmediate(() => {
+                enrichPersonalityWithAI(
+                    userId,
+                    deterministicProfile,
+                    resolvedAnswers,
+                    resolvedUserData
+                ).catch((err) => {
+                    logger.warn(`⚠️ Background AI enrichment warning for ${userId}: ${err?.message}`);
+                });
+            });
         }
 
         return {
             success: true,
-            personality: initialProfile,
+            personality: returnedProfile,
             twinName,
             twinSummary,
             aiModel: aiModelUsed
@@ -239,8 +284,13 @@ export async function regeneratePersonality(userId) {
             .eq('id', userId)
             .single();
 
-        // 3. Regenerate
-        return await generatePersonality(userId, formatted, { name: user?.full_name });
+        // 3. Regenerate synchronously when explicitly requested by user
+        return await generatePersonality(
+            userId,
+            formatted,
+            { name: user?.full_name },
+            { awaitAiEnrichment: true }
+        );
 
     } catch (error) {
         logger.error('❌ Error regenerating personality:', error);
