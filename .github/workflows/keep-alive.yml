@@ -6,8 +6,8 @@ name: Keep Render Alive
 
 on:
   schedule:
-    # Every 14 minutes, 24/7
-    - cron: '*/14 * * * *'
+    # Every 10 minutes, 24/7 (Render sleeps after 15 min of inactivity)
+    - cron: '*/10 * * * *'
   workflow_dispatch: # Allow manual trigger from GitHub Actions UI
 
 jobs:
@@ -20,7 +20,11 @@ jobs:
       - name: Ping /health endpoint
         run: |
           echo "Pinging Render backend at $(date)"
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "${{ secrets.RENDER_BACKEND_URL }}/health")
+          TARGET_URL="${{ secrets.RENDER_BACKEND_URL }}"
+          if [ -z "$TARGET_URL" ]; then
+            TARGET_URL="https://twinmind-9l6x.onrender.com"
+          fi
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 45 "${TARGET_URL}/health")
           echo "Response status: $STATUS"
           if [ "$STATUS" = "200" ]; then
             echo "✅ Server is awake and healthy"

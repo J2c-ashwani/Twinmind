@@ -84,7 +84,7 @@ class _GrowthStoryScreenState extends State<GrowthStoryScreen> {
       '🧠 My $year Self-Awareness Pulse on TwinGenie:\n'
       '✨ $totalDays days of mindful reflection tracked\n'
       '💡 Key Insight: "$topInsight"\n\n'
-      'Explore your mind with TwinGenie: https://twingenie.com',
+      'Explore your mind with TwinGenie: https://www.twingenie.app',
     );
   }
 

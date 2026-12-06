@@ -187,7 +187,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 32),
               const Center(
                 child: Text(
-                  'Version 1.0.7 (Build 8)',
+                  'Version 1.0.8 (Build 9)',
                   style: TextStyle(color: Colors.white30, fontSize: 13),
                 ),
               ),

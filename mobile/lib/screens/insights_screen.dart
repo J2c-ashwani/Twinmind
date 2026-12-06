@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 
@@ -73,7 +74,30 @@ class _InsightsScreenState extends State<InsightsScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _insights == null
-              ? const Center(child: Text('Failed to load insights'))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Failed to load insights',
+                        style: TextStyle(color: Colors.white70, fontSize: 16),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          setState(() => _isLoading = true);
+                          _loadInsights();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF8B5CF6),
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
               : RefreshIndicator(
                   onRefresh: _loadInsights,
                   child: ListView(
@@ -162,7 +186,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget _buildStatsGrid() {
     final dailyData = _insights!['daily_data'] as List? ?? [];
     final streak = dailyData.length; // Simple streak calc based on insights count
-    final avgMood = _insights!['average_mood']?.toStringAsFixed(1) ?? 'N/A';
+    final avgMoodRaw = _insights!['average_mood'];
+    final avgMood = avgMoodRaw is num
+        ? avgMoodRaw.toStringAsFixed(1)
+        : (avgMoodRaw?.toString() ?? 'N/A');
     final moodTrend = _insights!['mood_trend'] ?? 'Stable';
 
     return GridView.count(
@@ -193,7 +220,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
         _buildStatCard(
           'Top Emotion',
-          (_insights!['top_emotions'] as List?)?.firstOrNull ?? 'N/A',
+          (_insights!['top_emotions'] as List?)?.firstOrNull?.toString() ?? 'N/A',
           Icons.favorite,
           const Color(0xFFF59E0B),
         ),
@@ -419,11 +446,26 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
+  void _shareInsights() {
+    final avgMoodRaw = _insights?['average_mood'];
+    final avgMood = avgMoodRaw is num
+        ? avgMoodRaw.toStringAsFixed(1)
+        : (avgMoodRaw?.toString() ?? 'N/A');
+    final moodTrend = (_insights?['mood_trend'] ?? 'Steady').toString();
+    final entries = (_insights?['daily_data'] as List?)?.length ?? 0;
+    final rawSummary = (_insights?['summary'] ?? '').toString().trim();
+    final summaryLine = rawSummary.isNotEmpty ? '\n\n"$rawSummary"' : '';
+
+    Share.share(
+      '🧠 My Weekly Insights on TwinGenie:\n'
+      '✨ Average Mood: $avgMood | Trend: $moodTrend | Entries: $entries$summaryLine\n\n'
+      'Meet your AI Digital Twin: https://www.twingenie.app',
+    );
+  }
+
   Widget _buildShareButton() {
     return ElevatedButton(
-      onPressed: () {
-        // Share functionality
-      },
+      onPressed: _shareInsights,
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF8B5CF6),
         foregroundColor: Colors.white,

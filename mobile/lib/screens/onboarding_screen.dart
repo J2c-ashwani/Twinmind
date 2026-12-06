@@ -275,14 +275,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       }
 
       // At this point we MUST have a valid session
-      if (currentSession == null || currentSession.accessToken == null) {
+      if (currentSession == null || currentSession.accessToken.isEmpty) {
         _onboardingDebugLog(
             'DEBUG: ERROR - No valid session after signup/login');
         throw Exception('Authentication failed. Please try again.');
       }
 
       final user = currentSession.user;
-      final token = currentSession.accessToken!;
+      final token = currentSession.accessToken;
 
       _onboardingDebugLog('DEBUG: ✅ Authenticated as: ${user.id}');
       _onboardingDebugLog('DEBUG: Setting API token...');
