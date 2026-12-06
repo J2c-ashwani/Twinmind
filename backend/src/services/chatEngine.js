@@ -176,6 +176,19 @@ export const MODE_TO_TASK_TYPE = {
     dark: 'creative_writing',
 };
 
+export function getFallbackReply(mode = 'normal') {
+    if (mode === 'therapist') {
+        return "Let's slow down for a moment — tell me what's weighing on you the most right now.";
+    }
+    if (mode === 'dark') {
+        return "Be honest with yourself — what pattern are you avoiding right now?";
+    }
+    if (mode === 'future') {
+        return "Step back for a second and zoom out — what is actually behind what you're feeling?";
+    }
+    return "Tell me what happened — I'm listening.";
+}
+
 export function formatHistoryWithModeContext(recentChatsData = [], activeMode = 'normal') {
     return [...recentChatsData]
         .reverse()
@@ -354,20 +367,24 @@ Mirror lightly: "bro", "fr", "ngl", emojis — but avoid slang if user is sad/an
                     compressed, // Use clean system prompt, NOT the mashed one
                     taskType
                 ),
-                12000
+                22000
             );
-            // aiService returns { provider, text, raw } - extract the text
-            aiMessage = typeof aiResponse === 'string' ? aiResponse : (aiResponse?.text || aiResponse?.message || '');
-            logger.info(`AI Provider: ${aiResponse?.provider}, Response length: ${aiMessage?.length}`);
+            // aiService returns { success, provider, text, raw } - extract the text
+            if (aiResponse && typeof aiResponse === 'object' && aiResponse.success === false) {
+                logger.warn(`AI Providers exhausted (${aiResponse.error || 'unknown'}), using clean fallback.`);
+                aiMessage = getFallbackReply(mode);
+            } else {
+                aiMessage = typeof aiResponse === 'string'
+                    ? aiResponse
+                    : (aiResponse?.text || aiResponse?.message || '');
+                if (!aiMessage.trim()) {
+                    aiMessage = getFallbackReply(mode);
+                }
+                logger.info(`AI Provider: ${aiResponse?.provider}, Response length: ${aiMessage?.length}`);
+            }
         } catch (err) {
             logger.warn("AI Timeout/Fallback:", err?.message);
-            aiMessage = mode === "therapist"
-                ? "Let's slow down. Tell me the one thing bothering you the most."
-                : mode === "dark"
-                    ? "You know your patterns bro. What triggered it?"
-                    : mode === "future"
-                        ? "You'll laugh at this later bro. What started it?"
-                        : "Bro, tell me quickly — what happened?";
+            aiMessage = getFallbackReply(mode);
         }
 
 
@@ -597,13 +614,7 @@ export async function* generateStreamingChatResponse(
             }
         } catch (streamErr) {
             logger.warn("Streaming generation failed, falling back to standard reply:", streamErr.message);
-            const fallbackText = mode === "therapist"
-                ? "Let's slow down. Tell me the one thing bothering you the most."
-                : mode === "dark"
-                    ? "You know your patterns bro. What triggered it?"
-                    : mode === "future"
-                        ? "You'll laugh at this later bro. What started it?"
-                        : "Bro, tell me quickly — what happened?";
+            const fallbackText = getFallbackReply(mode);
             accumulated = fallbackText;
             yield { type: 'chunk', text: fallbackText };
         }

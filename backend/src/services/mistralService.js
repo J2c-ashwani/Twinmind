@@ -64,6 +64,7 @@ class MistralService {
                     "Accept": "application/json"
                 },
                 body: JSON.stringify(bodyPayload),
+                signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(3500) : undefined,
             });
 
             if (!response.ok) {

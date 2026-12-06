@@ -118,7 +118,7 @@ class GeminiService {
 
             const geminiHistory = this._normalizeGeminiHistory(finalHistory);
 
-            const sendWithModel = async (modelId) => {
+            const sendWithModel = async (modelId, timeoutMs = 6500) => {
                 const thinkingConfig = this._getThinkingConfigForModel(modelId, responseFormat);
                 const generationConfig = {
                     temperature: 0.7,
@@ -135,7 +135,7 @@ class GeminiService {
 
                 const chat = model.startChat({ history: geminiHistory });
                 const timeoutPromise = new Promise((_, reject) =>
-                    setTimeout(() => reject(new Error('Gemini API timeout')), 7000)
+                    setTimeout(() => reject(new Error(`Gemini API timeout (${timeoutMs}ms)`)), timeoutMs)
                 );
 
                 const result = await Promise.race([
@@ -147,24 +147,29 @@ class GeminiService {
                 return response.text();
             };
 
-            const candidates = Array.from(new Set([
-                this.modelName,
-                this.fallbackModelName,
-                'gemini-3.5-flash-lite',
-                'gemini-3.1-flash-lite',
-                'gemini-3.6-flash'
-            ].filter(Boolean)));
+            // Try primary Gemini model first; only fall back to one alternate Gemini model if
+            // primary rejected for a model/unsupported error (not timeout or 429 quota limit,
+            // so aiService can immediately switch to Groq/Mistral/Cohere instead of stalling).
+            const primaryModel = this.modelName || 'gemini-3.5-flash-lite';
+            try {
+                return await sendWithModel(primaryModel, 6500);
+            } catch (primaryErr) {
+                const msg = String(primaryErr?.message || '').toLowerCase();
+                const isTimeoutOrQuota =
+                    msg.includes('timeout') ||
+                    msg.includes('429') ||
+                    msg.includes('quota') ||
+                    msg.includes('resource_exhausted');
+                const fallbackModel = this.fallbackModelName && this.fallbackModelName !== primaryModel
+                    ? this.fallbackModelName
+                    : null;
 
-            let lastErr = null;
-            for (const modelId of candidates) {
-                try {
-                    return await sendWithModel(modelId);
-                } catch (err) {
-                    lastErr = err;
-                    logger.warn(`Gemini model ${modelId} failed (${err.message}). Trying next candidate...`);
+                if (!isTimeoutOrQuota && fallbackModel) {
+                    logger.warn(`Gemini model ${primaryModel} failed (${primaryErr.message}). Trying ${fallbackModel}...`);
+                    return await sendWithModel(fallbackModel, 5000);
                 }
+                throw primaryErr;
             }
-            throw lastErr || new Error('All Gemini model candidates failed');
         } catch (error) {
             console.error('Gemini API error:', error);
             throw new Error('Failed to generate AI response: ' + error.message);

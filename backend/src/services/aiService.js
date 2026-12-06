@@ -112,14 +112,15 @@ class AIService {
 
     getTimeoutForProvider(providerName) {
         const timeouts = {
-            'Groq': 6000,
-            'Mistral': 8000,
-            'Claude': 12000,
-            'Gemini': 12000,
-            'Cloudflare': 8000,
-            'DeepSeek': 6000,
-            'OpenRouter': 15000,
-            'default': 12000
+            'Groq': 5500,
+            'Mistral': 6000,
+            'Cohere': 5500,
+            'Claude': 8000,
+            'Gemini': 8000,
+            'Cloudflare': 5000,
+            'DeepSeek': 5000,
+            'OpenRouter': 7000,
+            'default': 7500
         };
         return timeouts[providerName] || timeouts['default'];
     }
@@ -178,8 +179,16 @@ class AIService {
             status.cooldownUntil = new Date(Date.now() + 30 * 60 * 1000);
             console.warn(`💸 Provider ${providerName} DISABLED (Insufficient Balance / Credits) - Cooldown 30m`);
         }
-        else if (msg.includes('401') || msg.includes('invalid') || msg.includes('unauthorized') || msg.includes('authentication error')) {
-            // 15 Minutes lockout for config issues
+        else if (
+            msg.includes('401') ||
+            msg.includes('403') ||
+            msg.includes('invalid') ||
+            msg.includes('unauthorized') ||
+            msg.includes('forbidden') ||
+            msg.includes('sufficient permissions') ||
+            msg.includes('authentication error')
+        ) {
+            // 15 Minutes lockout for auth/permission failures
             status.isExhausted = true;
             status.cooldownUntil = new Date(Date.now() + 15 * 60 * 1000);
             console.warn(`🔑 Provider ${providerName} DISABLED (Auth Failed) - Cooldown 15m`);
