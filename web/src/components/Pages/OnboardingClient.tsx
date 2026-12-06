@@ -680,7 +680,7 @@ export default function OnboardingPage() {
                                         <textarea
                                             value={answers[q.id]?.answer_text || ''}
                                             onChange={(e) => handleTextAnswer(q.id, e.target.value)}
-                                            className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl 
+                                            className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder:text-gray-400 caret-white
                                focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 
                                outline-none transition-all resize-none"
                                             rows={3}
@@ -692,7 +692,7 @@ export default function OnboardingPage() {
                                             type="number"
                                             value={answers[q.id]?.answer_text || ''}
                                             onChange={(e) => handleTextAnswer(q.id, e.target.value)}
-                                            className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl 
+                                            className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder:text-gray-400 caret-white
                                focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 
                                outline-none transition-all"
                                             placeholder="Enter a number..."
@@ -756,9 +756,9 @@ export default function OnboardingPage() {
                                                                 value={otherTextInputs[q.id] || ''}
                                                                 onChange={(e) => handleOtherText(q.id, e.target.value)}
                                                                 placeholder="Please specify..."
-                                                                className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl 
+                                                                className="ml-8 w-[calc(100%-2rem)] px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder:text-gray-400 caret-white
                                        focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 
-                                       outline-none transition-all ml-8"
+                                       outline-none transition-all"
                                                             />
                                                         )}
                                                     </div>
@@ -818,9 +818,9 @@ export default function OnboardingPage() {
                                                             value={otherTextInputs[q.id] || ''}
                                                             onChange={(e) => handleOtherText(q.id, e.target.value)}
                                                             placeholder="Please specify..."
-                                                            className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl 
+                                                            className="ml-8 w-[calc(100%-2rem)] px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder:text-gray-400 caret-white
                                        focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 
-                                       outline-none transition-all ml-8"
+                                       outline-none transition-all"
                                                         />
                                                     )}
                                                 </div>

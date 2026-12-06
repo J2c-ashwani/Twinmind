@@ -289,6 +289,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
           onPressed: _stopRecording,
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFEF4444),
+            foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -365,6 +366,8 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
               child: OutlinedButton(
                 onPressed: _handleCancel,
                 style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF374151),
+                  side: const BorderSide(color: Color(0xFFD1D5DB)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -386,6 +389,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
                 onPressed: _handleSend,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF8B5CF6),
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

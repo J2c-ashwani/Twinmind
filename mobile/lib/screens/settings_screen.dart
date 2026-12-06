@@ -56,6 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(
         title: const Text('Settings'),
         backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
         elevation: 0,
       ),
       extendBodyBehindAppBar: true,
@@ -231,7 +232,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onChanged: onChanged,
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.w500),
+          style: const TextStyle(
+            fontWeight: FontWeight.w500,
+            color: Colors.white,
+          ),
         ),
         subtitle: Text(
           subtitle,

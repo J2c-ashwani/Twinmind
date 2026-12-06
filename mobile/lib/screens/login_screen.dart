@@ -213,6 +213,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: const TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
                 ),
                 
@@ -347,6 +348,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
+                                  color: Colors.white,
                                 ),
                               ),
                       ),
@@ -382,7 +384,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       },
                       child: Text(
                         _isSignupMode ? 'Sign In' : 'Sign Up',
-                        style: const TextStyle(color: Color(0xFF9333EA), fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Color(0xFFC084FC), fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],

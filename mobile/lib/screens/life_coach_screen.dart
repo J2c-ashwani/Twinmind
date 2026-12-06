@@ -62,6 +62,7 @@ class _LifeCoachScreenState extends State<LifeCoachScreen> {
       appBar: AppBar(
         title: const Text('Life Coach Programs'),
         backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
         elevation: 0,
       ),
       extendBodyBehindAppBar: true,
@@ -107,6 +108,10 @@ class _LifeCoachScreenState extends State<LifeCoachScreen> {
                   });
                   _loadPrograms();
                 },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF8B5CF6),
+                  foregroundColor: Colors.white,
+                ),
                 icon: const Icon(Icons.refresh),
                 label: const Text('Retry'),
               ),

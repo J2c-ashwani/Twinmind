@@ -375,7 +375,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: 32),
                 const Text(
                   'Building Your Digital Mind...',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
@@ -457,6 +461,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
+                            color: Colors.white,
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -759,12 +764,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           Text(
             q.questionText,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 12),
           if (q.questionType == 'text' || q.questionType == 'number')
             TextField(
               onChanged: (text) => _handleTextAnswer(q.id, text),
+              style: const TextStyle(color: Colors.white),
               maxLines: q.questionType == 'number' ? 1 : 3,
               keyboardType: q.questionType == 'number'
                   ? TextInputType.number
@@ -773,6 +783,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 hintText: q.questionType == 'number'
                     ? 'Enter a number...'
                     : 'Share your thoughts...',
+                hintStyle: const TextStyle(color: Colors.white54),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.05),
                 border: OutlineInputBorder(
@@ -801,8 +812,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     padding: const EdgeInsets.only(left: 32, top: 8),
                     child: TextField(
                       onChanged: (text) => _handleOtherText(q.id, text),
+                      style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: 'Please specify...',
+                        hintStyle: const TextStyle(color: Colors.white54),
                         filled: true,
                         fillColor: Colors.white.withOpacity(0.05),
                         border: OutlineInputBorder(
@@ -826,8 +839,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           padding: const EdgeInsets.only(left: 32, top: 8),
                           child: TextField(
                             onChanged: (text) => _handleOtherText(q.id, text),
+                            style: const TextStyle(color: Colors.white),
                             decoration: InputDecoration(
                               hintText: 'Please specify...',
+                              hintStyle: const TextStyle(color: Colors.white54),
                               filled: true,
                               fillColor: Colors.white.withOpacity(0.05),
                               border: OutlineInputBorder(
@@ -888,7 +903,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Expanded(
                 child: Text(
                   option,
-                  style: const TextStyle(fontSize: 16),
+                  style: const TextStyle(fontSize: 16, color: Colors.white),
                 ),
               ),
               if (isSelected)
@@ -935,7 +950,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Expanded(
                 child: Text(
                   option,
-                  style: const TextStyle(fontSize: 16),
+                  style: const TextStyle(fontSize: 16, color: Colors.white),
                 ),
               ),
             ],
@@ -984,8 +999,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     const SizedBox(height: 24),
                     const Text(
                       'Create Your Account',
-                      style:
-                          TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
@@ -1010,9 +1028,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     TextField(
                       controller: _nameController,
+                      style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         labelText: 'Full Name',
+                        labelStyle: const TextStyle(color: Colors.white70),
                         hintText: 'Enter your name',
+                        hintStyle: const TextStyle(color: Colors.white54),
                         prefixIcon:
                             const Icon(Icons.person, color: Colors.white70),
                         filled: true,
@@ -1034,10 +1055,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     const SizedBox(height: 16),
                     TextField(
                       controller: _emailController,
+                      style: const TextStyle(color: Colors.white),
                       keyboardType: TextInputType.emailAddress,
                       decoration: InputDecoration(
                         labelText: 'Email',
+                        labelStyle: const TextStyle(color: Colors.white70),
                         hintText: 'Enter your email',
+                        hintStyle: const TextStyle(color: Colors.white54),
                         prefixIcon:
                             const Icon(Icons.email, color: Colors.white70),
                         filled: true,
@@ -1059,10 +1083,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     const SizedBox(height: 16),
                     TextField(
                       controller: _passwordController,
+                      style: const TextStyle(color: Colors.white),
                       obscureText: true,
                       decoration: InputDecoration(
                         labelText: 'Password',
+                        labelStyle: const TextStyle(color: Colors.white70),
                         hintText: 'Min 6 characters',
+                        hintStyle: const TextStyle(color: Colors.white54),
                         prefixIcon:
                             const Icon(Icons.lock, color: Colors.white70),
                         filled: true,

@@ -184,17 +184,31 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
     final notes = await showDialog<String>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Complete Session'),
+        backgroundColor: const Color(0xFF1A1A2E),
+        title: const Text(
+          'Complete Session',
+          style: TextStyle(color: Colors.white),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Great job! Any notes for today?'),
+            const Text(
+              'Great job! Any notes for today?',
+              style: TextStyle(color: Colors.white70),
+            ),
             const SizedBox(height: 16),
             TextField(
               controller: notesController,
-              decoration: const InputDecoration(
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
                 hintText: 'What did you learn?',
-                border: OutlineInputBorder(),
+                hintStyle: const TextStyle(color: Colors.white54),
+                border: OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                ),
               ),
               maxLines: 3,
             ),
@@ -203,10 +217,14 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel'),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogCtx, notesController.text.trim()),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF8B5CF6),
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Complete'),
           ),
         ],
@@ -240,6 +258,7 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
+        backgroundColor: Color(0xFF0F0F1E),
         body: Center(child: CircularProgressIndicator()),
       );
     }
@@ -249,7 +268,12 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
 
     if (_error != null || dayContent == null || progress == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.programTitle)),
+        backgroundColor: const Color(0xFF0F0F1E),
+        appBar: AppBar(
+          title: Text(widget.programTitle),
+          backgroundColor: const Color(0xFF1A0B2E),
+          foregroundColor: Colors.white,
+        ),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -261,7 +285,7 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
                 Text(
                   _error ?? 'Session content is unavailable right now.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16),
+                  style: const TextStyle(fontSize: 16, color: Colors.white70),
                 ),
                 const SizedBox(height: 20),
                 Row(
@@ -271,11 +295,15 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
                       onPressed: _loadSession,
                       icon: const Icon(Icons.refresh),
                       label: const Text('Retry'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF8B5CF6),
+                        foregroundColor: Colors.white,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Back'),
+                      child: const Text('Back', style: TextStyle(color: Colors.white70)),
                     ),
                   ],
                 ),
@@ -292,7 +320,10 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
     final exerciseInstructions = dayContent['exercise_instructions']?.toString() ?? '';
 
     return Scaffold(
+      backgroundColor: const Color(0xFF0F0F1E),
       appBar: AppBar(
+        backgroundColor: const Color(0xFF1A0B2E),
+        foregroundColor: Colors.white,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -327,15 +358,18 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
           // Goal Banner
           Container(
             padding: const EdgeInsets.all(12),
-            color: Colors.blue.withValues(alpha: 0.1),
+            color: Colors.blue.withValues(alpha: 0.14),
             child: Row(
               children: [
-                const Icon(Icons.flag, color: Colors.blue),
+                const Icon(Icons.flag, color: Colors.lightBlueAccent),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Goal: $dayGoal',
-                    style: const TextStyle(fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
@@ -346,16 +380,23 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
           if (_showExercise)
             Container(
               padding: const EdgeInsets.all(16),
-              color: Colors.amber.withValues(alpha: 0.1),
+              color: Colors.amber.withValues(alpha: 0.14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     '📝 Today\'s Exercise',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  Text(exerciseInstructions),
+                  Text(
+                    exerciseInstructions,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                 ],
               ),
             ),

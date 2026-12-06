@@ -206,6 +206,9 @@ class _GrowthCirclesScreenState extends State<GrowthCirclesScreen> {
               ),
               const SizedBox(height: 12),
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFA78BFA),
+                ),
                 icon: const Icon(Icons.link),
                 label: const Text('Copy invite link'),
                 onPressed: () {
@@ -220,7 +223,7 @@ class _GrowthCirclesScreenState extends State<GrowthCirclesScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
+              child: const Text('Close', style: TextStyle(color: Colors.white70)),
             ),
           ],
         ),
@@ -240,6 +243,7 @@ class _GrowthCirclesScreenState extends State<GrowthCirclesScreen> {
       appBar: AppBar(
         title: const Text('Growth Circle'),
         backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
         elevation: 0,
         actions: [
           if (_myCircle != null)
@@ -453,6 +457,7 @@ class _GrowthCirclesScreenState extends State<GrowthCirclesScreen> {
               onPressed: _joinCircle,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF8B5CF6),
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
@@ -501,6 +506,7 @@ class _GrowthCirclesScreenState extends State<GrowthCirclesScreen> {
               onPressed: _createCircle,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFEC4899),
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),

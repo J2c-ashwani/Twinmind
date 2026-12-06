@@ -189,7 +189,7 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
                         >
                             <Mic className="w-8 h-8" />
                         </button>
-                        <p className="mt-4 text-gray-600">Tap to start recording</p>
+                        <p className="mt-4 text-gray-300">Tap to start recording</p>
                     </motion.div>
                 )}
 
@@ -215,7 +215,7 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
                         {/* Timer */}
                         <div className="text-center">
                             <div className="text-3xl font-bold text-red-500">{formatDuration(duration)}</div>
-                            <p className="text-sm text-gray-600">Recording...</p>
+                            <p className="text-sm text-gray-300">Recording...</p>
                         </div>
 
                         {/* Stop button */}
@@ -249,15 +249,15 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
 
                         {/* Duration */}
                         <div className="text-center">
-                            <div className="text-2xl font-bold text-gray-900">{formatDuration(duration)}</div>
-                            <p className="text-sm text-gray-600">Voice message ready</p>
+                            <div className="text-2xl font-bold text-white">{formatDuration(duration)}</div>
+                            <p className="text-sm text-gray-300">Voice message ready</p>
                         </div>
 
                         {/* Actions */}
                         <div className="flex gap-3">
                             <button
                                 onClick={handleCancel}
-                                className="flex-1 py-3 bg-gray-200 text-gray-700 rounded-xl font-semibold hover:bg-gray-300 transition-colors flex items-center justify-center gap-2"
+                                className="flex-1 py-3 bg-white/10 text-gray-200 border border-white/15 rounded-xl font-semibold hover:bg-white/20 transition-colors flex items-center justify-center gap-2"
                             >
                                 <X className="w-5 h-5" />
                                 Cancel

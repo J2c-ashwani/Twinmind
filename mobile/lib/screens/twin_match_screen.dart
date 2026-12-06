@@ -149,6 +149,7 @@ class _TwinMatchScreenState extends State<TwinMatchScreen> {
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -349,6 +350,7 @@ class _TwinMatchScreenState extends State<TwinMatchScreen> {
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
+              color: Colors.white,
             ),
           ),
           const SizedBox(height: 24),
@@ -386,7 +388,12 @@ class _TwinMatchScreenState extends State<TwinMatchScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(trait),
+                      Expanded(
+                        child: Text(
+                          trait,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
                     ],
                   ),
                 )),
@@ -429,7 +436,12 @@ class _TwinMatchScreenState extends State<TwinMatchScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(diff),
+                      Expanded(
+                        child: Text(
+                          diff,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
                     ],
                   ),
                 )),

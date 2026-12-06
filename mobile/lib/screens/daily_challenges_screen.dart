@@ -94,9 +94,15 @@ class _DailyChallengesScreenState extends State<DailyChallengesScreen> {
                   children: [
                     const Text('☀️', style: TextStyle(fontSize: 28)),
                     const SizedBox(width: 12),
-                    Text(
-                      challenge.task,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: Text(
+                        challenge.task,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -109,8 +115,10 @@ class _DailyChallengesScreenState extends State<DailyChallengesScreen> {
                 TextField(
                   controller: textController,
                   maxLines: 4,
+                  style: const TextStyle(color: Colors.black87),
                   decoration: InputDecoration(
                     hintText: 'What is your main focus or goal for today?...',
+                    hintStyle: TextStyle(color: Colors.grey[600]),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
                     filled: true,
                     fillColor: Colors.grey[50],
@@ -203,9 +211,15 @@ class _DailyChallengesScreenState extends State<DailyChallengesScreen> {
                   children: [
                     const Text('🙏', style: TextStyle(fontSize: 28)),
                     const SizedBox(width: 12),
-                    Text(
-                      challenge.task,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: Text(
+                        challenge.task,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -280,8 +294,10 @@ class _DailyChallengesScreenState extends State<DailyChallengesScreen> {
   Widget _buildGratitudeField(TextEditingController controller, String hint) {
     return TextField(
       controller: controller,
+      style: const TextStyle(color: Colors.black87),
       decoration: InputDecoration(
         hintText: hint,
+        hintStyle: TextStyle(color: Colors.grey[600]),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         filled: true,
@@ -309,6 +325,7 @@ class _DailyChallengesScreenState extends State<DailyChallengesScreen> {
       appBar: AppBar(
         title: const Text('Daily Challenges'),
         backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
         elevation: 0,
         flexibleSpace: Container(
           decoration: const BoxDecoration(
@@ -515,6 +532,7 @@ class _DailyChallengesScreenState extends State<DailyChallengesScreen> {
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
+                      color: Colors.black87,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -674,18 +692,26 @@ class _BreathingModalWidgetState extends State<_BreathingModalWidget> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Text('🧘', style: TextStyle(fontSize: 28)),
-                  const SizedBox(width: 12),
-                  Text(
-                    widget.challenge.task,
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ],
+              Expanded(
+                child: Row(
+                  children: [
+                    const Text('🧘', style: TextStyle(fontSize: 28)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        widget.challenge.task,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close, color: Colors.black87),
                 onPressed: () => Navigator.pop(context),
               ),
             ],

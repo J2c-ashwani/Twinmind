@@ -56,9 +56,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF0F0F1E),
       appBar: AppBar(
         title: const Text('Weekly Insights'),
         backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
         elevation: 0,
         flexibleSpace: Container(
           decoration: const BoxDecoration(
@@ -424,6 +426,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       },
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF8B5CF6),
+        foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(vertical: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),

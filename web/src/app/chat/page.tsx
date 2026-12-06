@@ -466,7 +466,8 @@ function ChatContent() {
                         <select
                             value={currentMode}
                             onChange={(e) => setCurrentMode(e.target.value)}
-                            className="bg-white/5 border border-white/10 rounded-lg px-3 py-1 text-sm text-white focus:outline-none focus:border-purple-500"
+                            style={{ colorScheme: 'dark' }}
+                            className="bg-slate-900/90 border border-white/15 rounded-lg px-3 py-1 text-sm text-white focus:outline-none focus:border-purple-500"
                         >
                             <option value="normal" className="bg-slate-900 text-white">Normal Twin</option>
                             <option value="future" className="bg-slate-900 text-white">Future Twin</option>
