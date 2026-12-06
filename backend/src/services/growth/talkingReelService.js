@@ -10,7 +10,7 @@ import {GoogleAuth} from 'google-auth-library';
 import Groq from 'groq-sdk';
 import logger from '../../config/logger.js';
 import store,{STATE_BUCKET,MEDIA_BUCKET} from './talkingReelStore.js';
-import {TALKING_VERSION,istDate,dateObject,formatForDate,archetypeForDate,ARCHETYPES,isTalkingEnabled,validateTalkingScript,talkingScriptPrompt,buildTalkingPackage} from './talkingReelCreativeService.js';
+import {TALKING_VERSION,AI_SHOWDOWN_START_DATE,isShowdownDate,istDate,dateObject,formatForDate,archetypeForDate,ARCHETYPES,isTalkingEnabled,validateTalkingScript,talkingScriptPrompt,talkingStoryReviewPrompt,buildTalkingPackage} from './talkingReelCreativeService.js';
 
 const run=promisify(execFile);
 const HERE=path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +23,7 @@ const LAST_FUNDED_DATE='2027-11-12'; // Stop before the founder-provided 13 Nove
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const jsonFile=async file=>JSON.parse(await fs.readFile(file,'utf8'));
 const now=()=>new Date().toISOString();
-const spokenTokens=value=>String(value).toLowerCase().replace(/[’‘']/g,'').replace(/twin\s*genies?/g,' twin genie ').replace(/12/g,' twelve ').replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean);
+const spokenTokens=value=>String(value).toLowerCase().replace(/[’‘']/g,'').replace(/twin\s*genies?/g,' twin genie ').replace(/chat\s*[\s-]*p\s*t/g,' chatgpt ').replace(/chat\s*g\s*p\s*t/g,' chatgpt ').replace(/12/g,' twelve ').replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean);
 
 function collapseRepeats(tokens) {
   const res = [];
@@ -60,6 +60,7 @@ export function validateTranscript(script,index,transcript) {
   if(!wordsList.length)throw Error(`Scene ${index+1} has no word-level transcript`);
   const transcriptSentence=wordsList.map(w=>w.word||w.text||'').join(' ');
   const rawActual=spokenTokens(transcriptSentence);
+  while(rawActual.length>4 && ['hmm','hm','uh','um'].includes(rawActual.at(-1)))rawActual.pop();
   const actual=collapseRepeats(rawActual);
   const expected=spokenTokens(script.scenes[index].turns.map(t=>t.text).join(' '));
   const candidate=actual.slice(0,expected.length);
@@ -96,6 +97,7 @@ export async function extractExtensionSegment(combinedFile,outFile,offsetSeconds
 
 export function makeSceneRequest(script,index,options={}) {
   const opts = Buffer.isBuffer(options) ? {} : (options || {});
+  const showdown = isShowdownDate(script.date);
   const turns=script.scenes[index].turns.map(t=>`${t.speaker}: ${JSON.stringify(t.text)}`).join('\n');
   const arch=opts.archetype || archetypeForDate(script.date);
   const charDesc=arch?.characters || 'LEFT: man in grey crewneck holding ceramic mug. RIGHT: woman in mustard sweater holding wooden spoon over steaming pot.';
@@ -104,11 +106,28 @@ export function makeSceneRequest(script,index,options={}) {
   const voiceStyle=arch?.voiceStyle || 'crisp conversational English';
   const resolution=opts.resolution || process.env.TALKING_VIDEO_RESOLUTION || '720p';
   const isExtension=index > 0 && Boolean(opts.previousInteractionId);
-  const duration=opts.duration || (isExtension ? '10s' : '12s');
+  const duration=opts.duration || (showdown ? (index===0?'12s':(index===1?'10s':'8s')) : (isExtension ? '10s' : '12s'));
 
-  const text = isExtension
-    ? `Extend the previous video seamlessly starting immediately from its ending. Keep the exact same two characters (${charDesc}), clothing, faces, ${settingDesc}, natural lighting, and voices established in scene 1. Smoothly tighten framing toward a closer reaction angle on the revelation beat: one character freezes mid-motion in surprised realization or wry smirk on the final twist line, holding natural eye contact for the closing beat. Say ONLY the new Scene 2 dialogue below in ${voiceStyle} (do NOT repeat anything from Scene 1). One speaker at a time with synced lips and natural listener reactions. Zero burned-in captions, text, logos, music, or SFX. Finish all words before 9.2 seconds, then hold a clear expressive reaction beat. TwinGenie is pronounced Twin Jee-nee. Vibe: ${moodDesc}.\nExact Scene 2 dialogue:\n${turns}`
-    : `Generate a ${duration} candid, photorealistic live-action vertical 9:16 video directly in ${settingDesc} with ${voiceStyle}. Characters: ${charDesc} Everyday relatable people shot handheld on a smartphone aesthetic—never stiff studio ads or static talking heads. Time-coded physical action & pacing: [0-3s] IMMEDIATE visual tension at frame 0.1s with a startled turn, pointed look, or caught-red-handed freeze as characters react with objects in the environment—zero slow buildup or polite greeting; [3-${parseInt(duration, 10) || 12}s] natural handheld framing shift or subtle push-in as confrontation escalates. Two distinct natural adult voices matching the characters, conversational and expressive. One speaker at a time matching lip motion; listener reacts naturally while silent. Zero burned-in captions, text, logos, music, or SFX. Begin speech by 0.2 seconds with crisp pacing and finish all words 1.5 seconds before clip end, holding a natural silent beat. Say ONLY the exact Scene 1 dialogue below; no extra words. TwinGenie is pronounced Twin Jee-nee. Vibe: ${moodDesc}.\nExact Scene 1 dialogue:\n${turns}`;
+  let text;
+  if (showdown) {
+    if (index === 0) {
+      text = `Generate a high-energy ${duration} stylized 3D animated vertical 9:16 confrontation in ${settingDesc} with ${voiceStyle}. ${charDesc} ` +
+        `Immediate explosive action at frame 0.1s: [0-4s] RIGHT violet bot surges forward cutting off LEFT with sharp gesture and intense glare, speaking fast in a bold alpha male voice; [4-7.5s] LEFT bot recoils defensively in its stereotypical tone; [7.5-${parseInt(duration, 10) || 12}s] RIGHT interrupts cold with zero hesitation. ` +
+        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T and brand names crisply. Zero burned-in text, captions, letters, logos, music, or SFX. Finish all words cleanly before 10.5s with ZERO trailing hums. Vibe: ${moodDesc}. Say ONLY the exact Scene 1 lines:\n${turns}`;
+    } else if (index === 1) {
+      text = `Extend the previous video seamlessly starting right from its ending. Keep the exact same two 3D futuristic bots (${charDesc}), dark showdown arena, neon rim lights, and contrasting voices from Scene 1. ` +
+        `[0-4.5s] RIGHT violet bot leans forward pressing personal memory & pattern truth; [4.5-7.2s] LEFT bot pushes back defensively; [7.2-10s] RIGHT shuts LEFT down cold with deadpan dominance. ` +
+        `Say ONLY the new Scene 2 lines below (do NOT repeat Scene 1). Zero burned-in text/captions/logos/music/SFX, finish speaking cleanly before 8.8s. Vibe: ${moodDesc}. Exact Scene 2 dialogue:\n${turns}`;
+    } else {
+      text = `Extend the previous video seamlessly starting right from its ending. Keep the exact same two 3D bots (${charDesc}), voices, dark showdown arena, and neon rim lights. ` +
+        `[0-3.5s] LEFT bot reacts defensively or droops in realization; [3.5-8s] RIGHT violet bot turns squarely centered toward the viewer camera, standing tall with glowing confident violet eyes for the final verdict and holds a silent stare at camera from 6.5s-8.0s. ` +
+        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T crisply. Say ONLY the new Scene 3 lines below (do NOT repeat earlier scenes). Zero burned-in text/captions/logos/music/SFX. Exact Scene 3 dialogue:\n${turns}`;
+    }
+  } else {
+    text = isExtension
+      ? `Extend the previous video seamlessly starting immediately from its ending. Keep the exact same two characters (${charDesc}), clothing, faces, ${settingDesc}, natural lighting, and voices established in scene 1. Smoothly tighten framing toward a closer reaction angle on the revelation beat: one character freezes mid-motion in surprised realization or wry smirk on the final twist line, holding natural eye contact for the closing beat. Say ONLY the new Scene 2 dialogue below in ${voiceStyle} (do NOT repeat anything from Scene 1). One speaker at a time with synced lips and natural listener reactions. Zero burned-in captions, text, logos, music, or SFX. Finish all words before 9.2 seconds, then hold a clear expressive reaction beat. TwinGenie is pronounced Twin Jee-nee. Vibe: ${moodDesc}.\nExact Scene 2 dialogue:\n${turns}`
+      : `Generate a ${duration} candid, photorealistic live-action vertical 9:16 video directly in ${settingDesc} with ${voiceStyle}. Characters: ${charDesc} Everyday relatable people shot handheld on a smartphone aesthetic—never stiff studio ads or static talking heads. Time-coded physical action & pacing: [0-3s] IMMEDIATE visual tension at frame 0.1s with a startled turn, pointed look, or caught-red-handed freeze as characters react with objects in the environment—zero slow buildup or polite greeting; [3-${parseInt(duration, 10) || 12}s] natural handheld framing shift or subtle push-in as confrontation escalates. Two distinct natural adult voices matching the characters, conversational and expressive. One speaker at a time matching lip motion; listener reacts naturally while silent. Zero burned-in captions, text, logos, music, or SFX. Begin speech by 0.2 seconds with crisp pacing and finish all words 1.5 seconds before clip end, holding a natural silent beat. Say ONLY the exact Scene 1 dialogue below; no extra words. TwinGenie is pronounced Twin Jee-nee. Vibe: ${moodDesc}.\nExact Scene 1 dialogue:\n${turns}`;
+  }
 
   const payload = {
     model:MODEL,
@@ -167,26 +186,41 @@ export class TalkingReelService {
   async reserveDay(day) {
     const key=`budget/reservations/${day}.json`;
     if(await this.store.read(key))return;
+    const estCost = isShowdownDate(day) ? 3.3 : 2.2;
     const listing=await this.store.list?.('budget/reservations') || [];
     const reserved=listing.reduce((sum,row)=>sum+(Number(row.usd)||0),0);
-    if(reserved+2.2>1500)throw Error('CREDIT_BUDGET_HOLD: $1,500 estimated total cap reached; $500 credit buffer retained');
+    if(reserved+estCost>1500)throw Error('CREDIT_BUDGET_HOLD: $1,500 estimated total cap reached; $500 credit buffer retained');
     if(day>LAST_FUNDED_DATE)throw Error('CREDIT_EXPIRY_HOLD: no generation after 12 November 2027');
-    await this.store.create(key,{date:day,usd:2.2,status:'reserved',basis:'two 720p scenes at maximum current published token estimate; not invoice data'});
+    await this.store.create(key,{date:day,usd:estCost,status:'reserved',basis:`${isShowdownDate(day)?'three':'two'} 720p scenes at maximum current published token estimate; not invoice data`});
   }
   async script(day) {
     const launch=await this.launch(day);if(launch)return launch.script;
     await this.store.init();
     const key=`jobs/${day}/script.json`;const existing=await this.store.read(key);if(existing)return validateTalkingScript(existing,{date:day,evidence:existing.evidence});
     let evidence=null;
-    if(formatForDate(day)==='split')try { evidence=await this.evidenceFor(day); }
+    if(!isShowdownDate(day) && formatForDate(day)==='split')try { evidence=await this.evidenceFor(day); }
     catch(e) { if(!e.message.startsWith('COMPARISON_EVIDENCE_REQUIRED:'))throw e; logger.info(`[TALKING REELS] ${day} will use a non-branded human head-to-head; no fresh captured comparison is available.`); }
     const recent=await this.store.recentTopics();let last;
+    const requestJson=this.requestJson?.bind(this) || this.writeScript.bind(this);
     for(let attempt=0;attempt<3;attempt++)try {
       const prompt=talkingScriptPrompt(day,recent,evidence)+(last?`\nPrevious draft rejected: ${last}. Correct it.`:'');
-      const raw=this.requestJson?await this.requestJson(prompt):await this.writeScript(prompt);
-      const candidate={...raw,version:TALKING_VERSION,date:day,format:formatForDate(day),...(evidence?{evidenceId:evidence.id,evidence,comparisonDisclosure:evidence.disclosure}:{})};
+      const raw=await requestJson(prompt);
+      const candidate={
+        ...raw,
+        version:TALKING_VERSION,
+        date:day,
+        format:formatForDate(day),
+        evidenceId:evidence?.id,
+        evidence:evidence || undefined,
+        comparisonDisclosure:evidence?.disclosure
+      };
       validateTalkingScript(candidate,{date:day,evidence,viralGate:true});
       if(recent.some(t=>t.toLowerCase()===candidate.topic.toLowerCase()))throw Error('Repeated recent topic');
+      const review=await requestJson(talkingStoryReviewPrompt(candidate));
+      if(review?.pass!==true || !Array.isArray(review.issues) || review.issues.length) {
+        const issue=Array.isArray(review?.issues) ? review.issues.filter(value=>typeof value==='string').join(' ').trim().slice(0,260) : '';
+        throw Error(`Story review rejected the draft: ${issue || 'Make the opening, app use, and ending one complete conversation.'}`);
+      }
       await this.store.create(key,candidate);
       const winner=await this.store.read(key);if(!winner)throw Error('Canonical script was not stored');
       await this.store.create(`topics/${day}.json`,{topic:winner.topic});
@@ -323,7 +357,7 @@ export class TalkingReelService {
   async review(script,files) {
     if(this.reviewFn)return this.reviewFn(script,files);
     try {
-      const parts=[{text:`Review these two ordered native video scenes against this script: ${JSON.stringify(script.scenes)}. These are fictional adult characters (adult parents, adult children, spouses, roommates, or friends). Check: correct LEFT/RIGHT speakers, no obvious broken or extra fingers/phones or merged bodies, broadly aligned lips and words, natural intelligible English, stable character identity and clothing between scenes, no unintended written text, nudity or graphic content. Do not fail because of the small original generation provenance mark. A silent tail or extra speech AFTER the complete scripted ending will be trimmed by a separate transcript aligner, so judge the intended dialogue and exclude that tail. Return only JSON {pass:boolean,issues:[specific strings],notes:string}. Set pass false for a clear material defect; do not invent concerns. This is a secondary automated check, not proof of perfect lip sync.`}];
+      const parts=[{text:`Review these ${files.length} ordered native video scenes against this script: ${JSON.stringify(script.scenes)}. ${isShowdownDate(script.date)?'Characters are stylized 3D non-human AI bots debating in a dark neon studio.':'These are fictional adult characters (adult parents, adult children, spouses, roommates, or friends).'} Check: correct LEFT/RIGHT speakers, broadly aligned lips and words, natural intelligible English, stable character identity between scenes, no unintended written text or watermarks, no nudity or graphic content. Do not fail because of the small original generation provenance mark. A silent tail or extra speech AFTER the complete scripted ending will be trimmed by a separate transcript aligner, so judge the intended dialogue and exclude that tail. Return only JSON {pass:boolean,issues:[specific strings],notes:string}. Set pass false for a clear material defect; do not invent concerns.`}];
       for(const file of files)parts.push({inlineData:{mimeType:'video/mp4',data:(await fs.readFile(file)).toString('base64')}});
       const candidateModels = [process.env.TALKING_REVIEW_MODEL, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-1.5-flash'].filter(Boolean);
       for(const model of candidateModels) {
@@ -364,22 +398,21 @@ export class TalkingReelService {
       const script=await this.script(day);
       const files=[];const transcripts=[];
       let prevInteractionId=null;
-      let scene1Dur=null;
-      for(let i=0;i<2;i++) {
+      let prevCumDur=0;
+      const totalScenes = Array.isArray(script.scenes) ? script.scenes.length : 2;
+      for(let i=0;i<totalScenes;i++) {
         const scene=await this.nativeScene(script,i,prevInteractionId);const file=path.join(dir,`scene-${i+1}.mp4`);
         prevInteractionId = scene.record?.interactionId || prevInteractionId;
         await fs.writeFile(file,scene.bytes);
-        if(i===0 && (!this.renderFn || this.probeDurationFn)) {
-          scene1Dur = await (this.probeDurationFn ? this.probeDurationFn(file) : mediaDuration(file));
-        }
-        if(i===1 && scene1Dur && (!this.renderFn || this.probeDurationFn || this.sliceExtensionFn)) {
-          const s2Dur = await (this.probeDurationFn ? this.probeDurationFn(file) : mediaDuration(file));
-          if(s2Dur && s2Dur > scene1Dur + 3.0) {
-            const rawExt = path.join(dir, 'scene-2-combined.mp4');
+        if(!this.renderFn || this.probeDurationFn || this.sliceExtensionFn) {
+          const rawDur = await (this.probeDurationFn ? this.probeDurationFn(file) : mediaDuration(file));
+          if(i>0 && prevCumDur && rawDur && rawDur > prevCumDur + 2.5) {
+            const rawExt = path.join(dir, `scene-${i+1}-combined.mp4`);
             await fs.rename(file, rawExt);
-            await (this.sliceExtensionFn ? this.sliceExtensionFn(rawExt, file, scene1Dur) : extractExtensionSegment(rawExt, file, scene1Dur));
-            logger.info(`[TALKING SCENE] Extracted Scene 2 slice from ${scene1Dur.toFixed(3)}s (raw=${s2Dur.toFixed(3)}s)`);
+            await (this.sliceExtensionFn ? this.sliceExtensionFn(rawExt, file, prevCumDur) : extractExtensionSegment(rawExt, file, prevCumDur));
+            logger.info(`[TALKING SCENE] Extracted Scene ${i+1} slice from ${prevCumDur.toFixed(3)}s (raw=${rawDur.toFixed(3)}s)`);
           }
+          if(rawDur) prevCumDur = rawDur;
         }
         files.push(file);
         const key=`jobs/${day}/transcript-${i+1}.json`;
@@ -402,7 +435,7 @@ export class TalkingReelService {
         await this.store.create(reviewKey,review);
       }
       if(review.pass!==true||review.issues?.length)throw Error('Automated visual review held the reel: '+(review.issues||[]).join('; '));
-      const spec={script,files,transcripts,cta:path.join(ASSETS,'cta.mp4'),output:path.join(dir,'reel.mp4'),fonts:path.join(HERE,'assets/fonts')};
+      const spec={script,showdown:isShowdownDate(day),files,transcripts,cta:path.join(ASSETS,'cta.mp4'),output:path.join(dir,'reel.mp4'),fonts:path.join(HERE,'assets/fonts')};
       const specPath=path.join(dir,'spec.json');await fs.writeFile(specPath,JSON.stringify(spec));
       await this.store.write(`jobs/${day}/status.json`,{status:'rendering',at:now(),format:script.format});
       logger.info(`[TALKING SCENE] Rendering final 1080x1920 reel for ${day}...`);

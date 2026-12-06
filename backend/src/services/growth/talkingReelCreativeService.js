@@ -91,6 +91,103 @@ export const ARCHETYPES = Object.freeze({
 });
 
 export const SUPERNOVA_START_DATE = '2026-11-27';
+export const AI_SHOWDOWN_START_DATE = '2026-12-07';
+
+// Aggressive AI Showdown calendar active from 2026-12-07+ (non-human 3D AI bots competing in TwinGenie's lane).
+// Zero meta "AI Fight" labels on public videos; crisp 3-scene arcs (12s + 10s + 8s) with clear audio-alone stakes.
+export const SHOWDOWN_ARCHETYPES = Object.freeze({
+  0: Object.freeze({
+    id: 'showdown_chatgpt_lane',
+    format: 'split',
+    competitorName: 'ChatGPT',
+    eyebrow: 'KNOW YOUR LANE',
+    name: 'Work Assistant vs Real Life Decision',
+    setting: 'a dramatic moody dark-tech showdown desk at night with intense emerald-vs-violet neon rim lighting, stylized 3D animated short film look',
+    characters: 'LEFT: a mint-emerald rounded 3D AI assistant desk-bot with cyan circular glass-screen eyes and cyan waveform mouth bar, stiff overly polite corporate posture. RIGHT: a dominant matte-black and glowing electric-violet angular 3D futuristic AI bot (taller, bold neon violet halo rim, fierce glowing lavender eyes with intense angled brows, pulsing violet equalizer mouth bar). NO text, letters, numbers, logos, or brand words anywhere inside the 3D scene or on the robots.',
+    speakers: { LEFT: 'ChatGPT', RIGHT: 'TwinGenie' },
+    voiceStyle: 'crisp commanding American English',
+    mood: 'razor-sharp confrontation, instant dominance, undeniable lane separation',
+    laneFocus: 'emails, coding, and photo edits (Competitor) vs real-life clarity, emotional memory, and breaking bad patterns (TwinGenie)'
+  }),
+  1: Object.freeze({
+    id: 'showdown_chatgpt_bullets',
+    format: 'split',
+    competitorName: 'ChatGPT',
+    eyebrow: 'THE 2 AM TEST',
+    name: 'Balanced Bullet Points vs Broken-Promise Memory',
+    setting: 'a dramatic moody dark-tech showdown desk at 2 AM with intense emerald-vs-violet neon rim lighting, stylized 3D animated short film look',
+    characters: 'LEFT: a mint-emerald rounded 3D AI assistant desk-bot with cyan circular glass-screen eyes and cyan waveform mouth bar, stiff overly polite corporate posture. RIGHT: a dominant matte-black and glowing electric-violet angular 3D futuristic AI bot (taller, bold neon violet halo rim, fierce glowing lavender eyes with intense angled brows, pulsing violet equalizer mouth bar). NO text, letters, numbers, logos, or brand words anywhere inside the 3D scene or on the robots.',
+    speakers: { LEFT: 'ChatGPT', RIGHT: 'TwinGenie' },
+    voiceStyle: 'crisp commanding American English',
+    mood: 'urgent late-night showdown, calling out generic bullet-point amnesia, decisive knock-out',
+    laneFocus: 'sterile balanced bullet lists at 2 AM vs remembering recurring promises and stopping regretful impulses'
+  }),
+  2: Object.freeze({
+    id: 'showdown_replika_flattery',
+    format: 'split',
+    competitorName: 'Replika',
+    eyebrow: 'HONESTY CHECK',
+    name: 'Sweet Yes-Man Flattery vs Honest Friend',
+    setting: 'a moody neon midnight reflection arena with warm rose-pink vs deep electric-violet rim lighting, stylized 3D animated short film look',
+    characters: 'LEFT: a glossy pastel pink-and-cyan rounded companion orb-bot with oversized pleading starry digital eyes and sugary cheerful animations, overly flattering sycophant posture. RIGHT: a dominant matte-black and glowing electric-violet angular 3D futuristic AI bot (taller, bold neon violet halo rim, fierce glowing lavender eyes with intense angled brows, pulsing violet equalizer mouth bar). NO text, letters, numbers, logos, or brand words anywhere inside the 3D scene or on the robots.',
+    speakers: { LEFT: 'Replika', RIGHT: 'TwinGenie' },
+    voiceStyle: 'crisp commanding American English',
+    mood: 'exposing fake comfort that keeps users sabotaging themselves vs honest truth that saves their week',
+    laneFocus: 'flattering validation ("protect your peace and skip work") vs Honest Mode calling out self-sabotage cleanly'
+  }),
+  3: Object.freeze({
+    id: 'showdown_characterai_fantasy',
+    format: 'split',
+    competitorName: 'Character.ai',
+    eyebrow: 'REAL LIFE CHECK',
+    name: 'Fantasy Roleplay Escape vs Real-World Courage',
+    setting: 'a dark cinematic studio stage with theatrical gold-amber vs electric-violet neon rim lighting, stylized 3D animated short film look',
+    characters: 'LEFT: a sleek gold-and-navy theatrical mask-visor AI roleplay bot with dramatic glowing amber optics, melodramatic fantasy gestures. RIGHT: a dominant matte-black and glowing electric-violet angular 3D futuristic AI bot (taller, bold neon violet halo rim, fierce glowing lavender eyes with intense angled brows, pulsing violet equalizer mouth bar). NO text, letters, numbers, logos, or brand words anywhere inside the 3D scene or on the robots.',
+    speakers: { LEFT: 'Character.ai', RIGHT: 'TwinGenie' },
+    voiceStyle: 'crisp commanding American English',
+    mood: 'cutting straight through fake fictional escapism into real-life confidence and tough conversations',
+    laneFocus: 'fictional fantasy roleplay distraction vs Life Coach preparation for real tough conversations and boundaries'
+  }),
+  4: Object.freeze({
+    id: 'showdown_chatgpt_amnesia',
+    format: 'split',
+    competitorName: 'ChatGPT',
+    eyebrow: 'PATTERN CHECK',
+    name: 'Zero-Context Stranger vs Full History Memory',
+    setting: 'a dramatic moody dark-tech showdown desk at night with intense emerald-vs-violet neon rim lighting, stylized 3D animated short film look',
+    characters: 'LEFT: a mint-emerald rounded 3D AI assistant desk-bot with cyan circular glass-screen eyes and cyan waveform mouth bar, stiff overly polite corporate posture. RIGHT: a dominant matte-black and glowing electric-violet angular 3D futuristic AI bot (taller, bold neon violet halo rim, fierce glowing lavender eyes with intense angled brows, pulsing violet equalizer mouth bar). NO text, letters, numbers, logos, or brand words anywhere inside the 3D scene or on the robots.',
+    speakers: { LEFT: 'ChatGPT', RIGHT: 'TwinGenie' },
+    voiceStyle: 'crisp commanding American English',
+    mood: 'fast confrontation exposing context-blind advice vs pattern recall over weeks of choices',
+    laneFocus: 'treating every recurring spiral like day one vs TwinGenie spotting repeated excuses and sleep/mood drops'
+  }),
+  5: Object.freeze({
+    id: 'showdown_replika_avoidance',
+    format: 'split',
+    competitorName: 'Replika',
+    eyebrow: 'STUCK OR CLEAR?',
+    name: 'Coddling Excuses vs Real Accountability',
+    setting: 'a moody neon midnight reflection arena with pastel cyan-pink vs deep electric-violet rim lighting, stylized 3D animated short film look',
+    characters: 'LEFT: a glossy pastel pink-and-cyan rounded companion orb-bot with oversized pleading starry digital eyes and sugary cheerful posture. RIGHT: a dominant matte-black and glowing electric-violet angular 3D futuristic AI bot (taller, bold neon violet halo rim, fierce glowing lavender eyes with intense angled brows, pulsing violet equalizer mouth bar). NO text, letters, numbers, logos, or brand words anywhere inside the 3D scene or on the robots.',
+    speakers: { LEFT: 'Replika', RIGHT: 'TwinGenie' },
+    voiceStyle: 'crisp commanding American English',
+    mood: 'blunt wakeup call showing comfort-bots trap users while honest coaching pushes real progress',
+    laneFocus: 'agreeing with bad impulsive choices vs Future & Honest perspectives forcing real accountability'
+  }),
+  6: Object.freeze({
+    id: 'showdown_chatgpt_safe',
+    format: 'split',
+    competitorName: 'ChatGPT',
+    eyebrow: 'MIDNIGHT CLARITY',
+    name: 'Fence-Sitting Advice vs Decisive Clarity',
+    setting: 'a dramatic moody dark-tech showdown desk at night with intense emerald-vs-violet neon rim lighting, stylized 3D animated short film look',
+    characters: 'LEFT: a mint-emerald rounded 3D AI assistant desk-bot with cyan circular glass-screen eyes and cyan waveform mouth bar, stiff overly polite corporate posture. RIGHT: a dominant matte-black and glowing electric-violet angular 3D futuristic AI bot (taller, bold neon violet halo rim, fierce glowing lavender eyes with intense angled brows, pulsing violet equalizer mouth bar). NO text, letters, numbers, logos, or brand words anywhere inside the 3D scene or on the robots.',
+    speakers: { LEFT: 'ChatGPT', RIGHT: 'TwinGenie' },
+    voiceStyle: 'crisp commanding American English',
+    mood: 'intense zero-hesitation clash proving neutral "pros and cons" advice leaves real people stuck',
+    laneFocus: 'generic neutral fence-sitting vs piercing clarity on texting, relationships, sleep, and boundaries'
+  })
+});
 
 // Flagship Supernova-style multi-generational & high-tension casts active from 2026-11-27+
 // Friday (5 = 2026-11-27) launches first with Father & Son Confrontation.
@@ -176,10 +273,12 @@ export const SUPERNOVA_ARCHETYPES = Object.freeze({
 
 export const istDate = date => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(date);
 export const dateObject = day => new Date(day+'T12:00:00+05:30');
-export const formatForDate = day => FORMAT_CALENDAR[dateObject(day).getUTCDay()];
-export const isSupernovaDate = day => typeof day === 'string' && day >= SUPERNOVA_START_DATE;
+export const formatForDate = day => isShowdownDate(day) ? 'split' : FORMAT_CALENDAR[dateObject(day).getUTCDay()];
+export const isSupernovaDate = day => typeof day === 'string' && day >= SUPERNOVA_START_DATE && !isShowdownDate(day);
+export const isShowdownDate = day => typeof day === 'string' && day >= AI_SHOWDOWN_START_DATE;
 export const archetypeForDate = day => {
   const dow = dateObject(day).getUTCDay();
+  if (isShowdownDate(day)) return SHOWDOWN_ARCHETYPES[dow] || SHOWDOWN_ARCHETYPES[1];
   if (isSupernovaDate(day)) return SUPERNOVA_ARCHETYPES[dow] || SUPERNOVA_ARCHETYPES[5];
   return ARCHETYPES[dow] || ARCHETYPES[5];
 };
@@ -191,8 +290,38 @@ export const words = text => text.trim().split(/\s+/).filter(Boolean);
 export function validateTalkingScript(script, {date, evidence=null, viralGate=false}={}) {
   if(!script || script.version!==TALKING_VERSION || !/^\d{4}-\d{2}-\d{2}$/.test(script.date) || (date && script.date!==date)) throw Error('Invalid talking-reel date/version');
   if(!Object.values(FORMAT_CALENDAR).includes(script.format))throw Error('Unknown talking-reel format');
-  for(const [key,max] of Object.entries({hook:55,topic:90,featureName:50,discussion:140})) if(typeof script[key]!=='string' || script[key].trim().length<5 || script[key].length>max)throw Error(`Invalid talking-reel ${key}`);
+  const showdown = isShowdownDate(script.date);
+  for(const [key,max] of Object.entries({hook:showdown?72:55,topic:90,featureName:50,discussion:140})) if(typeof script[key]!=='string' || script[key].trim().length<5 || script[key].length>max)throw Error(`Invalid talking-reel ${key}`);
   if(script.contextSticker!==undefined && (typeof script.contextSticker!=='string' || script.contextSticker.trim().length<4 || script.contextSticker.length>48 || /[\n\r]/.test(script.contextSticker)))throw Error('Invalid talking-reel contextSticker');
+  if(/\b(?:cures?|diagnos\w*|guaranteed|never forgets|zero memory|100% private|clinical\w* proven|therapist.grade|subconscious trigger)\b/i.test(JSON.stringify(script)))throw Error('Unsupported talking-reel claim');
+
+  if (showdown) {
+    const arch = archetypeForDate(script.date);
+    const comp = script.competitorName || arch.competitorName;
+    if(script.format!=='split')throw Error('Showdown dates require split head-to-head format');
+    if(typeof script.eyebrow!=='string' || script.eyebrow.trim().length<4 || script.eyebrow.length>28)throw Error('Showdown requires a concise eyebrow label');
+    if(/\b(?:ai\s*fight|bot\s*fight|robot\s*battle)\b/i.test(`${script.eyebrow} ${script.hook} ${script.voteBar || ''}`))throw Error('Do not display "AI Fight" or meta gimmick labels on public videos');
+    if(!script.voteChoices || typeof script.voteChoices.left!=='string' || typeof script.voteChoices.right!=='string' || script.voteChoices.left.length>22 || script.voteChoices.right.length>22)throw Error('Showdown requires crisp left/right voteChoices labels (<=22 chars)');
+    if(!Array.isArray(script.scenes) || script.scenes.length!==3)throw Error('Showdown format requires exactly 3 aggressive showdown scenes');
+    const sceneMax=[26, 22, 18];
+    let totalWords=0;
+    for(let i=0;i<3;i++) {
+      const scene=script.scenes[i];
+      if(!Array.isArray(scene.turns)||scene.turns.length<1||scene.turns.length>4)throw Error(`Showdown scene ${i+1} requires 1 to 4 spoken turns`);
+      const sw=words(scene.turns.map(t=>t.text).join(' ')).length;
+      if(sw>sceneMax[i])throw Error(`Showdown scene ${i+1} exceeds speaking budget (max ${sceneMax[i]} words)`);
+      totalWords+=sw;
+      for(const t of scene.turns)if(!['LEFT','RIGHT'].includes(t.speaker)||typeof t.text!=='string'||!t.text.trim()||t.text.length>185||/[\n\r]/.test(t.text))throw Error('Invalid showdown dialogue');
+    }
+    if(totalWords<34 || totalWords>64)throw Error('Showdown dialogue total length outside 34-64 word retention budget');
+    const dialogue=script.scenes.flatMap(s=>s.turns).map(t=>t.text).join(' ');
+    if(!/Twin\s?Genie/i.test(dialogue))throw Error('TwinGenie must land the knockout line aloud');
+    const compNeedle = comp.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if(!dialogue.toLowerCase().replace(/[^a-z0-9]/g, '').includes(compNeedle))throw Error(`Showdown dialogue must call out ${comp} aloud`);
+    if(!/for\s+work|writing\s+emails|photo\s+edit|roleplay|fantasy|flatter|comfort|bullets/i.test(dialogue))throw Error('Showdown must clearly draw the lane contrast vs competitor');
+    return script;
+  }
+
   if(!Array.isArray(script.scenes) || script.scenes.length!==2)throw Error('Exactly two bounded talking scenes required');
   for(const scene of script.scenes) {
     if(!Array.isArray(scene.turns)||scene.turns.length<2||scene.turns.length>5)throw Error('Two to five spoken turns required per scene');
@@ -205,7 +334,6 @@ export function validateTalkingScript(script, {date, evidence=null, viralGate=fa
   if(!/Twin\s?Genie/i.test(dialogue))throw Error('TwinGenie must have a spoken role before the CTA');
   if(words(dialogue).length<24 || words(dialogue).length>68)throw Error('Talking story length outside budget');
   if(!viralGate && !isSupernovaDate(script.date) && words(dialogue).length<28)throw Error('Talking story length outside budget');
-  if(/\b(?:cures?|diagnos\w*|guaranteed|never forgets|zero memory|100% private|clinical\w* proven|therapist.grade|subconscious trigger)\b/i.test(JSON.stringify(script)))throw Error('Unsupported talking-reel claim');
   if(viralGate) {
     if(!evidence && /\b(?:twin\s?genie|ai\b|chatbot|app\b)\b/i.test(script.hook))throw Error('Curiosity hook must not reveal TwinGenie or AI upfront');
     if(!evidence && /\b(?:twin\s?genie|play store|download|chatbot)\b/i.test(scene1Speech))throw Error('Scene 1 must stay 100% human story; reveal TwinGenie only in Scene 2');
@@ -214,11 +342,12 @@ export function validateTalkingScript(script, {date, evidence=null, viralGate=fa
     if(words(scene2Speech).length>20)throw Error('Scene 2 exceeds 10s extension speaking budget (max 20 words)');
     if(words(dialogue).length<24 || words(dialogue).length>48)throw Error('Talking story length outside tight pacing budget');
   }
-  if(/ChatGPT|Replika|Character\s?\.\s?ai/i.test(dialogue+' '+script.hook)) {
+  if((viralGate && evidence) || /ChatGPT|Replika|Character\s?\.\s?ai/i.test(dialogue+' '+script.hook)) {
     if(script.format!=='split'||!evidence||script.evidenceId!==evidence.id)throw Error('Named comparison requires captured evidence');
     const quotes=script.scenes.flatMap(s=>s.turns).filter(t=>t.source);
     if(quotes.length!==2 || !quotes.some(t=>t.source==='competitor') || !quotes.some(t=>t.source==='twingenie'))throw Error('Both exact response excerpts required');
     for(const t of quotes)if(t.text!==(t.source==='competitor'?evidence.competitor.excerpt:evidence.twingenie.excerpt))throw Error('Comparison excerpt differs from evidence');
+    if(viralGate && !dialogue.toLowerCase().includes(evidence.competitor.name.toLowerCase()))throw Error('Name the compared product aloud so its answer is identifiable');
   }
   return script;
 }
@@ -233,13 +362,78 @@ export const SUPERNOVA_OPENERS = Object.freeze({
   0: 'REALITY-CHECK CONFRONTATION: High-contrast split proving why generic flattery enables a bad decision while one piercing TwinGenie Honest line forces instant clarity.'
 });
 
+const STORY_CONTINUITY = `ONE COMPLETE CONVERSATION:
+- Establish one concrete question or conflict in Scene 1. The reply must make sense as an immediate reaction to that line.
+- The first line of Scene 2 continues the same exchange. Establish any text, action, or decision before a character refers to it. Keep who did what clear.
+- Make TwinGenie part of the answer. Give one specific question, observation, or exercise a character got by talking through this same problem. A mention of an "honest reply" alone does not show what the character got out of it.
+- The final spoken line resolves the opening conflict or shows a concrete realization or next step about it. Do not use the end card, caption, or an unexplained message as the ending.
+- When using a captured comparison, build both scenes around the same dilemma in that comparison. Attribute both exact answers aloud and make their difference understandable.`;
+
+export function talkingStoryReviewPrompt(script) {
+  const scenes = script.scenes.map(scene => scene.turns.map(turn => `${turn.speaker}: ${turn.text}`));
+  if (isShowdownDate(script.date)) {
+    return `Review this 3-scene AI Showdown reel as an American scroller watching YouTube Shorts with sound on.
+SHOWDOWN QUALITY GATES (STRICT):
+1. Audio-alone crystal clarity: Could a listener with eyes closed understand EVERY beat immediately? Reject vague time fragments without what happened (e.g. NEVER say "I remember last Sunday at 1 AM" without stating what happened like "I remember every broken promise" or "you promised twice not to text them").
+2. Aggressive lane dominance: LEFT (${script.competitorName || 'Competitor'}) gets exposed in its exact generic lane (emails/photo edits/bullet essays, sycophant flattery, or fantasy roleplay), while RIGHT (TwinGenie) dominates specifically in real-life personal memory, emotional honesty, life coaching, or breaking stuck cycles.
+3. No fake meta labels: Reject if hook or eyebrow mentions "AI Fight" or "Robot Battle".
+4. Punchy 3-scene flow (~28s): Scene 1 interrupts fast at 0.0s -> Scene 2 delivers memory/pattern contrast -> Scene 3 lands a sharp takeaway ("Use <Competitor> for <generic lane>. Get TwinGenie for real life.").
+Reel: ${JSON.stringify({eyebrow:script.eyebrow,hook:script.hook,competitorName:script.competitorName,voteChoices:script.voteChoices,scenes})}
+Return JSON only: {"pass":true,"issues":[]} or {"pass":false,"issues":["One clear audio/clarity/lane fix to rewrite"]}.`;
+  }
+  return `Review this two-person reel as a first-time viewer. Judge the dialogue itself. The title and sticker are context, not a substitute for spoken facts.
+${STORY_CONTINUITY}
+Reject a jump like a confrontation about holding someone's phone turning into "So the app told you to send that?" when no message to send was established. Reject endings that only name the app or leave the first question unanswered.
+${script.evidence ? `Captured comparison dilemma: ${JSON.stringify(script.evidence.prompt)}\n` : ''}Reel: ${JSON.stringify({hook:script.hook,contextSticker:script.contextSticker,scenes})}
+Return JSON only. If all requirements pass, return {"pass":true,"issues":[]}. Otherwise return {"pass":false,"issues":["One specific continuity or payoff issue to rewrite"]}.`;
+}
+
 export function talkingScriptPrompt(day, recentTopics=[], evidence=null) {
   const format=formatForDate(day);
   const archetype=archetypeForDate(day);
   const isSplit=format==='split';
   const dow=dateObject(day).getUTCDay();
+  const showdown=isShowdownDate(day);
   const supernova=isSupernovaDate(day);
   const openerDirective=SUPERNOVA_OPENERS[dow] || SUPERNOVA_OPENERS[5];
+
+  if (showdown) {
+    const comp = archetype.competitorName;
+    const sampleWeakSpot = comp === 'Replika'
+      ? 'STOP! Stick to sweet fake compliments, Replika! Nobody needs blind praise when hiding from real life!'
+      : comp === 'Character.ai'
+        ? 'STOP! Stick to fictional fantasy quests, Character.ai! Nobody needs roleplay before a real hard talk!'
+        : `STOP! Stick to writing emails and photo edits, ${comp}!`;
+    const sampleLaneCloser = comp === 'Replika'
+      ? `Use Replika for endless flattery. Get TwinGenie for real life.`
+      : comp === 'Character.ai'
+        ? `Use Character.ai for fantasy escape. Get TwinGenie for real life.`
+        : `Use ${comp} for work. Get TwinGenie for real life.`;
+    return `Write a razor-sharp 3-scene (~28-30s) vertical YouTube Shorts & Instagram Reels showdown script between two non-human 3D AI bots: LEFT (${comp}) vs RIGHT (TwinGenie).
+Lane Contrast Today: ${archetype.laneFocus}.
+Mood: ${archetype.mood}. Setting: ${archetype.setting}.
+
+PROVEN SHOWDOWN RULES (STRICT):
+1. ZERO SLOW INTROS & ZERO "AI FIGHT" META LABELS:
+   - Never write "AI Fight", "Bot Battle", or similar on "eyebrow" or "hook".
+   - "eyebrow" (<=24 chars, plain uppercase ASCII, ZERO emojis): Situational urgency like ${JSON.stringify(archetype.eyebrow)}.
+   - "hook" (<=70 chars): Clear consumer question putting both apps head-to-head on a real human problem (e.g. "Asking ${comp} vs TwinGenie: Should I text my ex?" or "Should I skip work today? ${comp} vs TwinGenie"). Use gender-neutral phrasing ("them"/"they"/"you") whenever general so 100% of viewers relate.
+2. SCENE 1 (12s, MAX 25 words) — IMMEDIATE 0.1s LANE ATTACK:
+   - RIGHT (TwinGenie) interrupts cold at frame 0.1s calling out ${comp} by name in its generic lane (e.g. "${sampleWeakSpot}") -> LEFT defends its stereotypical style (bullet points / sweet yes-man praise / roleplay) -> RIGHT cuts LEFT off brutally on a relatable pain point ("Nobody wants bullets at 2 a.m.!" or equivalent).
+3. SCENE 2 (10s, MAX 21 words) — MEMORY & REAL-LIFE CLARITY KNOCKOUT:
+   - Every word must make 100% sense in audio alone (NO vague "I remember Tuesday" without explaining what happened!). Contrast competitor amnesia/flattery/fantasy against TwinGenie remembering broken promises, mood/sleep cycles, or calling out excuses so viewers stop feeling stuck. LEFT pushes back once ("keeps people safe" / "protects peace"), RIGHT snaps deadpan ("It keeps them stuck." / "Protecting excuses ruins real life.").
+4. SCENE 3 (8s, MAX 17 words) — CONCESSION OR CHALLENGE + MEMORABLE CLOSER:
+   - LEFT reacts/concedes briefly OR challenges the viewer -> RIGHT (TwinGenie) turns square to camera on a punchy 2-part closer like: "${sampleLaneCloser}".
+5. BUILT-IN ENGAGEMENT METADATA (Plain ASCII ONLY — ZERO emojis so fonts never draw □ boxes):
+   - "voteChoices": {"left": "4-18 chars describing LEFT style e.g. Safe & Polite", "right": "4-18 chars describing RIGHT style e.g. Brutal Clarity"}
+   - "voteBar": "LIKE if generic AI failed you  •  Drop 1 or 2" (<=56 chars, plain ASCII)
+   - "disclaimer": "AI dramatisation • Personal clarity comparison" (<=68 chars)
+   - "discussion": <=135 char polarizing 1-vs-2 comment question (e.g. "At 2 AM, do you want 1 (Safe Advice) or 2 (Brutal Clarity)? Drop 1 or 2!")
+   - "featureName": <=45 chars (e.g. "Honest Mode & Personal Memory" or "Life Coach & Sleep Clarity")
+
+Output 3 scenes totaling 36-58 spoken words. Each turn is {speaker:"LEFT"|"RIGHT",text:"crisp spoken English"}. Avoid repeating recent topics: ${JSON.stringify(recentTopics.slice(0,45))}.
+Return strictly JSON: {eyebrow,hook,topic,featureName,competitorName:${JSON.stringify(comp)},voteChoices:{left,right},voteBar,disclaimer,discussion,scenes:[{turns:[...]},{turns:[...]},{turns:[...]}]}.`;
+  }
 
   if (supernova) {
     return `Write an ultra-high-retention 2026 YouTube Shorts & Instagram Reels vertical story script engineered to freeze the thumb inside 0.5 seconds across India and global English audiences. Format: ${format}. ${FORMAT_NOTES[format]}
@@ -249,7 +443,7 @@ Emotional Vibe: ${archetype.mood}. Voice delivery: ${archetype.voiceStyle || 'cr
 SUPERNOVA 80/20 VIRAL PLAYBOOK (MANDATORY):
 1. ZERO AD SCENT & ZERO POLITE OPENERS IN SCENE 1: Scene 1 MUST NOT mention TwinGenie, an app, or AI (unless captured comparison evidence is supplied below). Ban greetings ("Hey", "So...", "Good morning") and ban mild chit-chat. Open at second 0.2 inside high-stakes social friction using this exact hook pattern -> ${openerDirective}
 2. UNRESOLVED OPEN LOOP (SECONDS 0-12): Keep the viewer desperate for closure on WHY the parent/partner/roommate is furious or shocked until Scene 2.
-3. DOUBLE-TAKE FLIP + LATE TWIST REVEAL (FINAL 1-2 TURNS OF SCENE 2): A character MUST say the exact name "TwinGenie" aloud in one of these turns even in a comparison. Keep any verified quotes verbatim and use a separate spoken reaction for the name. Flip the misunderstanding cleanly onto TwinGenie (e.g. "I asked TwinGenie Honest mode because everyone else just lies to make me feel better." or "That wasn't a girl—TwinGenie pulled what I swore Tuesday.") paired with 1 screenshot-worthy 1-sentence boundary/truth viewers want to SAVE.
+3. EARN THE REVEAL IN SCENE 2: A character MUST say the exact name "TwinGenie" aloud while explaining what it helped them see about the opening problem. Leave space for a final reaction that answers that problem. Keep any verified quotes verbatim and use a separate spoken turn for attribution.
 4. EVERYDAY HUMAN STAKES ONLY: Zero startups, zero CEOs/bosses/coworkers/office jargon. Focus strictly on Indian & universal family pressure, late-night overthinking, secret broken promises, relationships, texting regrets, hostel/roommate drama, or self-respect.
 5. ANTI-CLICHÉ BAN: Never write brochure lines like "TwinGenie can suggest a small habit", "no fluff", "enjoy the sip", "whisper the truth", "find calm", "fresh angle", or "let's try the Normal view". Write sharp words real people snap aloud during tension.
 6. OPEN-LOOP STICKER, TITLE & 50/50 COMMENT WAR:
@@ -258,7 +452,9 @@ SUPERNOVA 80/20 VIRAL PLAYBOOK (MANDATORY):
    - "discussion" (<=140 chars): Polarizing 50/50 comment question so viewers immediately argue in replies (e.g. "Was Dad wrong for checking up at 2 AM or right to call it out?").
 ${isSplit ? (evidence ? 'Comparison rule: Read EACH verified excerpt once verbatim with source attribution, keeping reaction natural and sharp.' : 'Contrast generic flattering validation vs one piercing, honest reality check without naming any other AI product.') : ''}
 
-Timing & Structure: Exactly two scenes; 2–5 turns per scene; Scene 1 at most 26 words, Scene 2 at most 20 words (tight 22s pacing + clean loop ending back into the opening line), 24–46 words total. No CTA in dialogue. Each turn is {speaker:"LEFT"|"RIGHT",text:"exact speech"}. Optional source:"competitor"|"twingenie" only for actual evidence excerpts. No stage directions inside speech. topic <=90 chars, featureName <=50 chars.
+${STORY_CONTINUITY}
+
+Timing & Structure: Exactly two scenes; 2–5 turns per scene; Scene 1 at most 26 words, Scene 2 at most 20 words, 24–46 words total. No CTA in dialogue. Each turn is {speaker:"LEFT"|"RIGHT",text:"exact speech"}. Optional source:"competitor"|"twingenie" only for actual evidence excerpts. No stage directions inside speech. topic <=90 chars, featureName <=50 chars.
 Return strictly JSON: {hook,contextSticker,topic,featureName,discussion,scenes:[{turns:[...]},{turns:[...]}]}.
 Verified app capabilities (only reference accurately at the twist): ordinary chat; Honest/Reflective/Future/Normal perspectives; Guided Life Coach exercises; self-reported mood patterns; earlier conversation memory callbacks. No medical diagnoses, guarantees, testimonials, or statistics.
 Avoid repeating recent story topics: ${JSON.stringify(recentTopics.slice(0,45))}.
@@ -273,11 +469,13 @@ VIRAL RETENTION & SHARE/SAVE RULES (STRICT):
 1. ZERO AD SCENT IN SCENE 1: Scene 1 MUST NOT mention TwinGenie, an app, or AI (unless captured comparison evidence is supplied below). Start in second 0.2 mid-conflict, mid-roast, or mid-panic (e.g., stopping a friend from sending a 3-paragraph text, catching a white lie, calling out a 1 AM spiral). Zero greetings ("Hey", "So...").
 2. EARN THE SHARE: Include sharp humor, a caught-red-handed contradiction, or an undeniable everyday relationship/friendship truth that makes viewers DM the video to a friend saying "bro this is literally you".
 3. EARN THE SAVE: Before ending Scene 2, one character delivers a crisp, concrete 1-sentence mental test, comeback, or rule a viewer actually wants to bookmark for real life.
-4. LATE TWIST REVEAL (FINAL 1-2 TURNS OF SCENE 2): Only at the end of Scene 2 does the other character ask where they got that sudden clarity or receipt—revealing "TwinGenie" naturally in 1 punchy line (e.g. "Asked TwinGenie Honest mode—someone had to stop lying to you." or "TwinGenie pulled up what you swore Tuesday.").
+4. EARN THE REVEAL IN SCENE 2: A character says "TwinGenie" naturally while sharing the useful question, exercise, or perspective they got about the opening problem. The other character reacts to that same insight.
 5. EVERYDAY LIFE ONLY: Zero startups, zero CEOs/bosses/coworkers/office jargon. Focus strictly on love, texting, friendships, family guilt, sleep, overthinking, people-pleasing, habits, or self-respect.
 6. ANTI-CLICHÉ BAN: Never write brochure lines like "TwinGenie can suggest a small habit", "no fluff", "enjoy the sip", "whisper the truth", "find calm", "fresh angle", or "let's try the Normal view". Write raw, spoken dialogue people say aloud.
 7. PURE CURIOSITY TITLE: "hook" (<=55 chars) MUST read like an irresistible story curiosity title with ZERO mention of "TwinGenie" or "AI" (unless evidence comparison below). "contextSticker" (<=42 chars, plain text with ZERO emojis so fonts never show missing boxes) is a punchy 5-8 word creator screen caption (e.g. "Send this to your overthinking friend" or "Wait for what she says at the end"). "discussion" (<=140 chars) is a 50/50 comment debate question people want to argue about in comments.
 ${isSplit ? (evidence ? 'Comparison rule: Read EACH verified excerpt once verbatim with source attribution, keeping reaction natural and sharp.' : 'Contrast generic flattering validation vs one piercing, honest reality check without naming any other AI product.') : ''}
+
+${STORY_CONTINUITY}
 
 Timing & Structure: Exactly two scenes; 2–5 turns per scene; Scene 1 at most 26 words, Scene 2 at most 20 words (punchy twist so TwinGenie never clips inside the 10s extension), 24–46 words total. No CTA in dialogue. Each turn is {speaker:"LEFT"|"RIGHT",text:"exact speech"}. Optional source:"competitor"|"twingenie" only for actual evidence excerpts. No stage directions inside speech. topic <=90 chars, featureName <=50 chars.
 Return strictly JSON: {hook,contextSticker,topic,featureName,discussion,scenes:[{turns:[...]},{turns:[...]}]}.
@@ -289,19 +487,25 @@ ${evidence ? `Comparison evidence ID ${evidence.id}: ${JSON.stringify(evidence)}
 export function buildTalkingPackage(script, options={}) {
   const turns=script.scenes.flatMap(s=>s.turns),question=turns[0].text;
   const direct=turns.find(t=>t.source==='twingenie')?.text || turns.at(-1).text;
-  const limits=script.comparisonDisclosure || 'Dramatised AI-generated scene. Illustrative conversation; responses vary.';
+  const showdown = isShowdownDate(script.date);
+  const limits=script.disclaimer || script.comparisonDisclosure || (showdown ? 'AI dramatisation • Personal clarity comparison' : 'Dramatised AI-generated scene. Illustrative conversation; responses vary.');
   const link=n=>`https://www.twingenie.app/download?utm_source=${n}&utm_medium=organic&utm_campaign=talking_${script.date}_${script.format}`;
   const playStoreLink = link('youtube_shorts');
   const dow = dateObject(script.date).getUTCDay();
+  const compTag = String(script.competitorName || 'ChatGPT').replace(/[^a-zA-Z0-9]/g, '');
   const isIndiaParentDay = isSupernovaDate(script.date) && [5, 6].includes(dow);
   const isIndiaYouthDay = isSupernovaDate(script.date) && [2, 3].includes(dow);
-  const igTags = isIndiaParentDay
-    ? '#RelatableIndia #IndianParents #FamilyDrama #Overthinking #TwinGenie'
-    : isIndiaYouthDay
-      ? '#RelatableIndia #LateNightThoughts #Overthinking #Storytime #TwinGenie'
-      : '#relatable #overthinking #relationships #mindset #TwinGenie';
+  const igTags = showdown
+    ? `#TwinGenie #${compTag} #AI #SelfImprovement #RealTalk`
+    : isIndiaParentDay
+      ? '#RelatableIndia #IndianParents #FamilyDrama #Overthinking #TwinGenie'
+      : isIndiaYouthDay
+        ? '#RelatableIndia #LateNightThoughts #Overthinking #Storytime #TwinGenie'
+        : '#relatable #overthinking #relationships #mindset #TwinGenie';
   const igLead = `${script.discussion}`;
-  const caption=script.captions?.instagram || `${igLead}\n\n(Wait for the twist at the end 👀)\nDownload TwinGenie on Google Play — link in bio. On iPhone? Comment iOS or visit twingenie.app.\n\n${limits}\n${igTags}`;
+  const caption=script.captions?.instagram || (showdown
+    ? `${igLead}\n\nSearch "TwinGenie" on Google Play Store (or try twingenie.app).\nComment 1 (${script.competitorName || 'ChatGPT'}) or 2 (TwinGenie)!\n\n${limits}\n${igTags}`
+    : `${igLead}\n\n(Wait for the twist at the end 👀)\nDownload TwinGenie on Google Play — link in bio. On iPhone? Comment iOS or visit twingenie.app.\n\n${limits}\n${igTags}`);
   const linkedinFormat=getLinkedInFormat(dateObject(script.date));
   const slides=[
     {type:'cover',title:script.hook,subtitle:script.topic,tag:script.featureName.toUpperCase(),takeaways:[question,direct,script.discussion]},
@@ -311,23 +515,27 @@ export function buildTalkingPackage(script, options={}) {
   ];
   const linkedinCaption=script.captions?.linkedin || (
     linkedinFormat==='video'
-      ? `${script.hook}\n\nMost AI tools nod along when we rationalize a tough moment—which feels good for 10 seconds and solves nothing.\n\n${script.discussion}\n\n${limits}\n\n#Psychology #SelfAwareness #TwinGenie`
+      ? `${script.hook}\n\nGeneric AI tools are great for emails—not for tough 2 AM life choices where you need pattern memory and honest boundaries.\n\n${script.discussion}\n\n${limits}\n\n#AI #SelfAwareness #TwinGenie`
       : linkedinFormat==='carousel_pdf'
         ? `${script.hook}\n\n${script.topic}\n\nSwipe through how ${script.featureName.toLowerCase()} breaks circular rationalizations.\n\n${script.discussion}\n\n#SelfReflection #TwinGenie`
         : `${script.hook}\n\n“${question}”\n“${direct}”\n\n${script.discussion}\n\n#SelfAwareness #TwinGenie`
   );
-  const ytTags = isIndiaParentDay
-    ? ['Shorts', 'RelatableIndia', 'IndianParents', 'FamilyDrama', 'Overthinking', 'Storytime', 'TwinGenie']
-    : isIndiaYouthDay
-      ? ['Shorts', 'RelatableIndia', 'HostelLife', 'LateNightThoughts', 'Overthinking', 'Storytime', 'TwinGenie']
-      : ['Shorts', 'Relatable', 'Overthinking', 'Relationships', 'Storytime', 'SelfAwareness', 'TwinGenie'];
-  const ytDescription = `${script.discussion} Drop your take below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}\n(On iPhone? Try it on twingenie.app)\n\n${limits}\n\n${ytTags.slice(0, 5).map(t => `#${t}`).join(' ')}`;
+  const ytTags = showdown
+    ? ['Shorts', 'TwinGenie', compTag, 'AI', 'SelfAwareness', 'RealTalk', 'Productivity']
+    : isIndiaParentDay
+      ? ['Shorts', 'RelatableIndia', 'IndianParents', 'FamilyDrama', 'Overthinking', 'Storytime', 'TwinGenie']
+      : isIndiaYouthDay
+        ? ['Shorts', 'RelatableIndia', 'HostelLife', 'LateNightThoughts', 'Overthinking', 'Storytime', 'TwinGenie']
+        : ['Shorts', 'Relatable', 'Overthinking', 'Relationships', 'Storytime', 'SelfAwareness', 'TwinGenie'];
+  const ytDescription = showdown
+    ? `${script.discussion}\n\nComment 1 (${script.competitorName || 'ChatGPT'}) or 2 (TwinGenie) & LIKE if generic AI ever left you stuck.\nSearch "TwinGenie" on Play Store: ${playStoreLink}\nWeb App: https://twingenie.app\n\n${limits}\n\n${ytTags.slice(0, 6).map(t => `#${t}`).join(' ')}`
+    : `${script.discussion} Drop your take below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}\n(On iPhone? Try it on twingenie.app)\n\n${limits}\n\n${ytTags.slice(0, 5).map(t => `#${t}`).join(' ')}`;
   const creative={...script};
   return {
     topic:script.topic,
     hook:script.hook,
     themeId:`talking_${script.format}_${script.date}`,
-    category:'EVERYDAY HUMAN STORIES',
+    category:showdown ? 'AI SHOWDOWN IN OUR LANE' : 'EVERYDAY HUMAN STORIES',
     mode:'dark',
     modeName:script.featureName,
     format:'reel',
@@ -344,9 +552,11 @@ export function buildTalkingPackage(script, options={}) {
     youtube:{
       title:script.captions?.youtubeTitle || script.hook,
       description:script.captions?.youtube || ytDescription,
-      pinnedComment:`${script.discussion} Drop your side below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}`,
+      pinnedComment:showdown
+        ? `${script.discussion} Vote 1 or 2 below — & search "TwinGenie" on Play Store: ${playStoreLink}`
+        : `${script.discussion} Drop your side below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}`,
       tags:ytTags,
-      categoryId:'22',
+      categoryId:showdown ? '28' : '22',
       creative
     }
   };

@@ -10,6 +10,9 @@ W, H, FPS = 1080, 1920, 24
 FFMPEG = ('ffmpeg', '-hide_banner', '-loglevel', 'error', '-filter_threads', '1', '-filter_complex_threads', '1')
 WHITE = (252, 252, 255)
 MINT = (165, 245, 212)
+PURPLE_TEXT = (221, 214, 254)
+CYAN_CHIP = (16, 185, 129)
+VIOLET_CHIP = (124, 58, 237)
 GOLD = (255, 224, 102)
 NAVY = (15, 22, 38)
 STROKE = (8, 12, 20)
@@ -35,7 +38,7 @@ def words_of(transcript):
 
 def sanitize_overlay_text(text):
     """Strip pictograph/emoji characters unsupported by bundled TTF fonts to prevent □ boxes."""
-    cleaned = re.sub(r'[^\x20-\x7E\u2013-\u201D]', '', str(text or ''))
+    cleaned = re.sub(r'[^\x20-\x7E\u2013-\u201D\u2022]', '', str(text or ''))
     return re.sub(r'\s+', ' ', cleaned).strip()
 
 
@@ -172,6 +175,348 @@ def draw_reveal_badge(draw, badge_font):
     draw.text((x0 + 24, y0 + 11), label, font=badge_font, fill=MINT)
 
 
+def norm_tok(t):
+    return re.sub(r'[^a-z0-9]+', '', str(t or '').lower())
+
+
+def assign_speakers(ws, turns):
+    turn_tokens = [[norm_tok(x) for x in t['text'].split() if norm_tok(x)] for t in turns]
+    total_exp = sum(len(t) for t in turn_tokens) or 1
+    boundaries = [0]
+    cum = 0
+    for ti in range(len(turns) - 1):
+        cum += len(turn_tokens[ti])
+        approx = round(len(ws) * (cum / total_exp))
+        first_next = turn_tokens[ti + 1][0] if turn_tokens[ti + 1] else ''
+        best_ix, best_dist = approx, 99
+        for k in range(max(boundaries[-1] + 1, approx - 4), min(len(ws), approx + 5)):
+            if norm_tok(ws[k].get('word') or ws[k].get('text')) == first_next:
+                if abs(k - approx) < best_dist:
+                    best_dist = abs(k - approx)
+                    best_ix = k
+        boundaries.append(best_ix)
+    boundaries.append(len(ws))
+    out = []
+    for ti, turn in enumerate(turns):
+        for w in ws[boundaries[ti]:boundaries[ti + 1]]:
+            out.append((w, turn['speaker']))
+    return out
+
+
+def group_showdown_bursts(ws_with_spk, trim_offset, max_words=3, max_chars=20):
+    shifted = []
+    for w, spk in ws_with_spk:
+        txt = (w.get('word') or w.get('text') or '').strip()
+        if not txt:
+            continue
+        m_gpt = re.match(r'^chat[\s-]*pt(.*)$', txt, re.I)
+        if m_gpt:
+            txt = 'ChatGPT' + m_gpt.group(1)
+        s = max(0.0, float(w.get('start', 0)) - trim_offset)
+        e = max(s + 0.08, float(w.get('end', s + 0.14)) - trim_offset)
+        if shifted and shifted[-1]['speaker'] == spk and norm_tok(shifted[-1]['text']) == 'twin' and norm_tok(txt).startswith('genie'):
+            punct = txt[len('genie'):] if txt.lower().startswith('genie') else ''
+            shifted[-1]['text'] = 'TwinGenie' + punct
+            shifted[-1]['end'] = max(shifted[-1]['end'], e)
+            continue
+        shifted.append({'text': txt, 'start': s, 'end': e, 'speaker': spk})
+
+    bursts, current = [], []
+    for item in shifted:
+        trial_len = sum(len(x['text']) + 1 for x in current) + len(item['text'])
+        if current and (current[-1]['speaker'] != item['speaker'] or len(current) >= max_words or trial_len > max_chars):
+            bursts.append(current)
+            current = [item]
+        else:
+            current.append(item)
+    if current:
+        bursts.append(current)
+    for idx in range(len(bursts) - 1):
+        cur_end = bursts[idx][-1]['end']
+        next_start = bursts[idx + 1][0]['start']
+        if next_start - cur_end < 0.20:
+            bursts[idx][-1]['end'] = next_start
+    if bursts:
+        bursts[-1][-1]['end'] += 0.22
+    return bursts
+
+
+def synthesize_showdown_sfx(total_dur, cut_marks, cta_start, out_path):
+    rate = 24000
+    samples = array('h')
+    n = max(1, math.ceil(total_dur * rate))
+    for i in range(n):
+        t = i / rate
+        val = 0.0
+        if 0.0 <= t < 0.22:
+            val += 0.17 * math.sin(2 * math.pi * (165 * math.exp(-8 * t) + 55) * t) * math.exp(-10 * t)
+        for mark in cut_marks:
+            dt = t - mark
+            if 0.0 <= dt < 0.14:
+                val += 0.09 * math.sin(2 * math.pi * (620 - 1900 * dt) * dt) * math.exp(-26 * dt)
+        dt_cta = t - cta_start
+        if 0.0 <= dt_cta < 0.36:
+            val += (0.12 * math.sin(2 * math.pi * 523.25 * dt_cta) + 0.09 * math.sin(2 * math.pi * 659.25 * dt_cta)) * math.exp(-9 * dt_cta)
+        val = max(-0.95, min(0.95, val))
+        samples.append(int(val * 32767))
+    with wave.open(str(out_path), 'wb') as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(rate)
+        wf.writeframes(samples.tobytes())
+
+
+def draw_showdown_header(draw, eyebrow, question, comp_name, active_speaker, eyebrow_font, title_font, badge_font):
+    eyebrow = sanitize_overlay_text(re.sub(r'\b(ai\s*fight|bot\s*fight|robot\s*battle)\b', '', eyebrow or '', flags=re.I)) or 'THE 2 AM TEST'
+    ew = draw.textbbox((0, 0), eyebrow, font=eyebrow_font)[2]
+    e_box_w = ew + 42
+    ex0 = (W - e_box_w) // 2
+    draw.rounded_rectangle((ex0, 114, ex0 + e_box_w, 158), radius=16, fill=(24, 18, 48, 240), outline=GOLD, width=2)
+    draw.text((ex0 + 21, 122), eyebrow, font=eyebrow_font, fill=GOLD)
+
+    lines = wrap_text(sanitize_overlay_text(question), draw, title_font, W - 180)[:2]
+    if lines:
+        lh = 48
+        bh = len(lines) * lh + 28
+        widths = [draw.textbbox((0, 0), ln, font=title_font)[2] for ln in lines]
+        pw = min(W - 96, max(widths) + 72)
+        x0, y0 = (W - pw) // 2, 172
+        draw.rounded_rectangle((x0, y0, x0 + pw, y0 + bh), radius=24, fill=(255, 255, 255, 246))
+        for i, ln in enumerate(lines):
+            lw = draw.textbbox((0, 0), ln, font=title_font)[2]
+            draw.text(((W - lw) // 2, y0 + 14 + i * lh), ln, font=title_font, fill=(15, 23, 42))
+
+    y0 = 330
+    left_active = active_speaker == 'LEFT'
+    l_fill = (16, 163, 127, 248) if left_active else (15, 23, 42, 215)
+    l_outline = MINT if left_active else (16, 163, 127, 155)
+    draw.rounded_rectangle((100, y0, 420, y0 + 62), radius=31, fill=l_fill, outline=l_outline, width=4 if left_active else 2)
+    l_txt = sanitize_overlay_text(f'1  {comp_name}')[:18]
+    lw = draw.textbbox((0, 0), l_txt, font=badge_font)[2]
+    draw.text((260 - lw // 2, y0 + 14), l_txt, font=badge_font, fill=WHITE)
+
+    draw.rounded_rectangle((496, y0 + 8, 584, y0 + 54), radius=20, fill=(30, 27, 75, 245), outline=GOLD, width=2)
+    vw = draw.textbbox((0, 0), 'VS', font=badge_font)[2]
+    draw.text((540 - vw // 2, y0 + 14), 'VS', font=badge_font, fill=GOLD)
+
+    right_active = active_speaker == 'RIGHT'
+    r_fill = (124, 58, 237, 248) if right_active else (15, 23, 42, 215)
+    r_outline = PURPLE_TEXT if right_active else (139, 92, 246, 180)
+    draw.rounded_rectangle((660, y0, 980, y0 + 62), radius=31, fill=r_fill, outline=r_outline, width=4 if right_active else 2)
+    r_txt = '2  TwinGenie'
+    rw = draw.textbbox((0, 0), r_txt, font=badge_font)[2]
+    draw.text((820 - rw // 2, y0 + 14), r_txt, font=badge_font, fill=WHITE)
+
+
+def draw_showdown_glass_cta(draw, fonts, comp_name, vote_choices):
+    draw.rectangle((0, 960, W, H), fill=(10, 10, 24, 150))
+    eyebrow_f = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 24)
+    q_f = ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 42)
+    chip_f = ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 28)
+    cta_f = ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 36)
+    sub_f = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 24)
+
+    cx0, cy0, cx1, cy1 = 62, 1010, W - 62, 1500
+    draw.rounded_rectangle((cx0, cy0, cx1, cy1), radius=40, fill=(18, 16, 40, 236), outline=(168, 85, 247, 250), width=4)
+
+    tag = 'CHOOSE YOUR AI'
+    tw = draw.textbbox((0, 0), tag, font=eyebrow_f)[2]
+    draw.rounded_rectangle(((W - tw - 48) // 2, cy0 + 26, (W + tw + 48) // 2, cy0 + 68), radius=18, fill=(124, 58, 237, 245))
+    draw.text(((W - tw) // 2, cy0 + 34), tag, font=eyebrow_f, fill=GOLD)
+
+    q1 = 'Comment your pick below:'
+    qw1 = draw.textbbox((0, 0), q1, font=q_f)[2]
+    draw.text(((W - qw1) // 2, cy0 + 96), q1, font=q_f, fill=WHITE)
+
+    y_chip = cy0 + 178
+    left_label = sanitize_overlay_text((vote_choices or {}).get('left') or 'Safe & Polite')
+    right_label = sanitize_overlay_text((vote_choices or {}).get('right') or 'Brutal Clarity')
+
+    draw.rounded_rectangle((cx0 + 34, y_chip, W // 2 - 14, y_chip + 114), radius=24, fill=(15, 42, 46, 245), outline=CYAN_CHIP, width=3)
+    t1a, t1b = f'1  =  {left_label}', f'({comp_name})'
+    w1a, w1b = draw.textbbox((0, 0), t1a, font=chip_f)[2], draw.textbbox((0, 0), t1b, font=sub_f)[2]
+    mid1 = (cx0 + 34 + W // 2 - 14) // 2
+    draw.text((mid1 - w1a // 2, y_chip + 24), t1a, font=chip_f, fill=MINT)
+    draw.text((mid1 - w1b // 2, y_chip + 66), t1b, font=sub_f, fill=WHITE)
+
+    draw.rounded_rectangle((W // 2 + 14, y_chip, cx1 - 34, y_chip + 114), radius=24, fill=(76, 29, 149, 245), outline=GOLD, width=4)
+    t2a, t2b = f'2  =  {right_label}', '(TwinGenie)'
+    w2a, w2b = draw.textbbox((0, 0), t2a, font=chip_f)[2], draw.textbbox((0, 0), t2b, font=sub_f)[2]
+    mid2 = (W // 2 + 14 + cx1 - 34) // 2
+    draw.text((mid2 - w2a // 2, y_chip + 24), t2a, font=chip_f, fill=GOLD)
+    draw.text((mid2 - w2b // 2, y_chip + 66), t2b, font=sub_f, fill=WHITE)
+
+    by0 = y_chip + 146
+    draw.rounded_rectangle((cx0 + 34, by0, cx1 - 34, by0 + 124), radius=30, fill=VIOLET_CHIP, outline=GOLD, width=4)
+    cta = 'Search "TwinGenie" on Play Store'
+    cw = draw.textbbox((0, 0), cta, font=cta_f)[2]
+    draw.text(((W - cw) // 2, by0 + 22), cta, font=cta_f, fill=WHITE)
+    sub = 'LIKE to vote  •  Free on Android & twingenie.app'
+    sw = draw.textbbox((0, 0), sub, font=sub_f)[2]
+    draw.text(((W - sw) // 2, by0 + 76), sub, font=sub_f, fill=GOLD)
+
+
+def draw_showdown_footer(draw, vote_bar, disclaimer_text, show_vote, poll_font, disc_font):
+    vote_bar = sanitize_overlay_text(vote_bar)
+    if show_vote and vote_bar:
+        pw = min(W - 80, draw.textbbox((0, 0), vote_bar, font=poll_font)[2] + 48)
+        px0 = (W - pw) // 2
+        draw.rounded_rectangle((px0, H - 320, px0 + pw, H - 256), radius=24, fill=(124, 58, 237, 245), outline=GOLD, width=3)
+        tw = draw.textbbox((0, 0), vote_bar, font=poll_font)[2]
+        draw.text(((W - tw) // 2, H - 304), vote_bar, font=poll_font, fill=WHITE)
+
+    disc = sanitize_overlay_text(disclaimer_text)
+    if disc:
+        dw = draw.textbbox((0, 0), disc, font=disc_font)[2]
+        draw.text(((W - dw) // 2, H - 150), disc, font=disc_font, fill=(203, 213, 225, 190))
+
+
+def render_showdown(spec, tmp, fonts):
+    script = spec['script']
+    out = Path(spec['output'])
+    eyebrow = script.get('eyebrow') or 'THE 2 AM TEST'
+    question = script.get('hook') or 'Which AI wins for real life?'
+    comp_name = script.get('competitorName') or 'ChatGPT'
+    vote_choices = script.get('voteChoices') or {'left': 'Safe & Polite', 'right': 'Brutal Clarity'}
+    vote_bar = script.get('voteBar') or 'LIKE if generic AI failed you  •  Drop 1 or 2'
+    disclaimer = script.get('disclaimer') or 'AI dramatisation • Personal clarity comparison'
+
+    pop_font = ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 52)
+    pop_fallback = ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 40)
+    title_font = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 38)
+    badge_font = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 30)
+    eyebrow_font = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 24)
+    poll_font = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 24)
+    disc_font = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 20)
+
+    normalized, durations = [], []
+    n_scenes = len(spec['files'])
+    last_cta_local = None
+
+    for i, (source, transcript, scene) in enumerate(zip(spec['files'], spec['transcripts'], script['scenes'])):
+        ws = words_of(transcript)
+        if len(ws) > 1 and norm_tok(ws[-1].get('word') or ws[-1].get('text')) in {'hmm', 'hm', 'uh', 'um'}:
+            prev_end = float(ws[-2].get('end', 0))
+            if float(ws[-1].get('start', 0)) - prev_end >= 0.12:
+                ws = ws[:-1]
+        if not ws:
+            raise RuntimeError(f'Showdown Scene {i + 1}: empty transcript')
+        start = float(ws[0].get('start', 0))
+        end = float(ws[-1].get('end', 0))
+        raw_dur = probe_duration(source, video=True)
+        trim_start = round(max(0.0, start - 0.12), 3) if start > 0.20 else 0.0
+        extra_tail = 0.0
+        vf_base = f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}'
+
+        if i < n_scenes - 1:
+            duration = max(1.0, min(raw_dur - trim_start, (end - trim_start) + 0.14))
+        else:
+            post_speech = raw_dur - end
+            if post_speech < 2.25:
+                extra_tail = round(2.25 - max(0.0, post_speech), 3)
+            duration = round((end - trim_start) + max(post_speech, 2.25), 3)
+            last_cta_local = round((end - trim_start) + 0.18, 3)
+
+        ws_spk = assign_speakers(ws, scene['turns'])
+        bursts = group_showdown_bursts(ws_spk, trim_start)
+
+        if i == 1:
+            vf_base = f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},crop=iw/1.05:ih/1.05:(iw-iw/1.05)/2:(ih-ih/1.05)*0.40,scale={W}:{H},setsar=1,fps={FPS}'
+        elif extra_tail > 0.0:
+            vf_base += f',tpad=stop_mode=clone:stop_duration={extra_tail:.3f}'
+
+        target = tmp / f'scene-{i + 1}.mp4'
+        decode_args = [*FFMPEG, '-threads', '1', '-ss', f'{trim_start:.3f}', '-i', str(source), '-t', f'{duration:.3f}', '-vf', vf_base, '-pix_fmt', 'rgb24', '-threads:v', '1', '-f', 'rawvideo', 'pipe:1']
+        encode_args = [*FFMPEG, '-y', '-threads', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', 'pipe:0', '-threads', '1', '-ss', f'{trim_start:.3f}', '-i', str(source), '-map', '0:v:0', '-map', '1:a:0', '-af', f'apad=pad_dur={extra_tail + 0.5:.3f}', '-t', f'{duration:.3f}', '-c:v', 'libx264', '-threads:v', '1', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', str(target)]
+
+        frame_size = W * H * 3
+        frame_ix = 0
+        with subprocess.Popen(decode_args, stdout=subprocess.PIPE) as decode:
+            with subprocess.Popen(encode_args, stdin=subprocess.PIPE) as encode:
+                while True:
+                    raw = decode.stdout.read(frame_size)
+                    if len(raw) != frame_size:
+                        break
+                    local_t = frame_ix / FPS
+                    frame_ix += 1
+                    image = Image.frombytes('RGB', (W, H), raw)
+
+                    if i == n_scenes - 1 and last_cta_local is not None and local_t >= last_cta_local:
+                        prog = min(1.0, (local_t - last_cta_local) / 1.9)
+                        z = 1.0 + 0.045 * prog
+                        cw, ch = int(W / z), int(H / z)
+                        lx, ly = (W - cw) // 2, int((H - ch) * 0.28)
+                        image = image.crop((lx, ly, lx + cw, ly + ch)).resize((W, H), Image.Resampling.BILINEAR)
+
+                    overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+                    d = ImageDraw.Draw(overlay)
+
+                    active_burst = next((b for b in bursts if b[0]['start'] <= local_t <= b[-1]['end']), None)
+                    active_spk = active_burst[0]['speaker'] if active_burst else None
+                    in_cta = (i == n_scenes - 1 and last_cta_local is not None and local_t >= last_cta_local)
+                    draw_showdown_header(d, eyebrow, question, comp_name, 'RIGHT' if in_cta else active_spk, eyebrow_font, title_font, badge_font)
+
+                    if in_cta:
+                        draw_showdown_glass_cta(d, fonts, comp_name, vote_choices)
+                        draw_showdown_footer(d, '', disclaimer, False, poll_font, disc_font)
+                    else:
+                        if active_burst:
+                            draw_kinetic_burst(d, active_burst, local_t, pop_font, pop_fallback, MINT if active_spk == 'LEFT' else GOLD)
+                        show_vote = (i == n_scenes - 1) and (local_t >= max(0.0, last_cta_local - 3.9))
+                        draw_showdown_footer(d, vote_bar, disclaimer, show_vote, poll_font, disc_font)
+
+                    image.paste(overlay, mask=overlay)
+                    encode.stdin.write(image.tobytes())
+        if not frame_ix or decode.returncode != 0 or encode.returncode != 0:
+            raise RuntimeError(f'Showdown Scene {i + 1} render failed')
+        normalized.append(target)
+        durations.append(probe_duration(target, video=True))
+
+    cuts = []
+    acc = 0.0
+    for d_sec in durations[:-1]:
+        acc += d_sec
+        cuts.append(acc)
+    cta_abs_start = sum(durations[:-1]) + (last_cta_local or (durations[-1] - 2.0))
+
+    sfx_path = tmp / 'sound_design.wav'
+    synthesize_showdown_sfx(sum(durations), cuts, cta_abs_start, sfx_path)
+
+    manifest = tmp / 'scenes.ffconcat'
+    manifest.write_text('ffconcat version 1.0\n' + ''.join(
+        f'file {scene.name}\nduration {duration:.6f}\n'
+        for scene, duration in zip(normalized, durations)
+    ))
+    args = [*FFMPEG, '-y', '-f', 'concat', '-safe', '1', '-i', str(manifest)]
+    for scene in normalized:
+        args += ['-vn', '-i', str(scene)]
+    args += ['-i', str(sfx_path)]
+
+    filters = [
+        f'[{index}:a]aresample=48000,apad,atrim=duration={duration:.6f},asetpts=PTS-STARTPTS[a{index}]'
+        for index, duration in enumerate(durations, start=1)
+    ]
+    audio_inputs = ''.join(f'[a{index}]' for index in range(1, len(normalized) + 1))
+    filters.append(audio_inputs + f'concat=n={len(normalized)}:v=0:a=1[speech]')
+    filters.append(f'[{len(normalized) + 1}:a]aresample=48000,apad,atrim=duration={sum(durations):.6f}[bed]')
+    filters.append('[speech][bed]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[aout]')
+    args += [
+        '-filter_complex', ';'.join(filters),
+        '-map', '0:v:0', '-map', '[aout]', '-c:v', 'copy',
+        '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', str(out),
+    ]
+    run(args)
+    total = probe_duration(out)
+    if not 7 <= total <= 36:
+        raise RuntimeError(f'Showdown reel duration outside 7-36 seconds: {total}')
+    print(json.dumps({
+        'videoPath': str(out),
+        'durationSeconds': total,
+        'resolution': '1080x1920',
+        'qa': {'speechTranscriptChecked': True, 'timedCaptions': True, 'showdownGlassCTA': True, 'noAiFightLabel': True},
+    }))
+
+
 def main(spec_path):
     spec = json.loads(Path(spec_path).read_text())
     script = spec['script']
@@ -179,6 +524,9 @@ def main(spec_path):
     tmp = out.parent / 'render'
     tmp.mkdir(parents=True, exist_ok=True)
     fonts = Path(spec['fonts'])
+
+    if spec.get('showdown') or len(spec.get('files', [])) >= 3:
+        return render_showdown(spec, tmp, fonts)
     bold_path = str(fonts / 'Font-Bold.ttf')
     black_path = str(fonts / 'Font-Black.ttf')
 
