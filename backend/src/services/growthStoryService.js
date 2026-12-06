@@ -1,6 +1,7 @@
 import logger from '../config/logger.js';
 import { supabaseAdmin } from '../config/supabase.js';
 import aiService from './aiService.js';
+import { parseAiJson } from '../utils/aiHelpers.js';
 
 /**
  * Growth Story Service
@@ -100,7 +101,8 @@ export async function generateInsights(userId, period = 'year') {
                 .eq('user_id', userId)
                 .eq('metric_type', 'mood')
                 .gte('created_at', startDate.toISOString())
-                .lte('created_at', endDate.toISOString()),
+                .lte('created_at', endDate.toISOString())
+                .order('created_at', { ascending: true }),
             supabaseAdmin
                 .from('chat_history')
                 .select('created_at, message')
@@ -114,9 +116,9 @@ export async function generateInsights(userId, period = 'year') {
             return {
                 period,
                 totalCheckIns: 0,
-                averageMood: 4.0,
-                happiestDay: 'Today',
-                mostActiveTime: '12:00',
+                averageMood: 0,
+                happiestDay: 'N/A',
+                mostActiveTime: 'N/A',
                 trend: 'stable',
                 insights: [
                     "Welcome to your Growth Story! Log your daily mood check-ins to unlock personal emotional trends over time.",
@@ -153,20 +155,21 @@ Create insights that are:
 
 Format as JSON array: ["insight1", "insight2", "insight3"]`;
 
-        const aiResult = await aiService.generateChatResponse(prompt);
-        const aiResponse = aiResult?.text || '';
+        const fallbackInsights = [
+            `You checked in ${moodData.data.length} times - that's serious dedication to self-awareness! 🌟`,
+            `${patterns.happiestDay}s seem to be your best days. What makes them special?`,
+            `Your average mood of ${patterns.averageMood.toFixed(1)}/5 shows steady emotional health.`
+        ];
 
-        let insights;
-        try {
-            insights = JSON.parse(aiResponse);
-        } catch {
-            // Fallback insights
-            insights = [
-                `You checked in ${moodData.data.length} times - that's serious dedication to self-awareness! 🌟`,
-                `${patterns.happiestDay}s seem to be your best days. What makes them special?`,
-                `Your average mood of ${patterns.averageMood.toFixed(1)}/5 shows steady emotional health.`
-            ];
-        }
+        const aiResult = await aiService.generateChatResponse({
+            userMessage: prompt,
+            taskType: 'default',
+        });
+
+        const parsedInsights = parseAiJson(aiResult, fallbackInsights, { expectArray: true });
+        const insights = Array.isArray(parsedInsights) && parsedInsights.length > 0
+            ? parsedInsights.map((i) => String(i).trim()).filter(Boolean)
+            : fallbackInsights;
 
         return {
             period,
@@ -228,17 +231,25 @@ function analyzeMoodPatterns(moodData) {
         }
     });
 
-    // Calculate trend (simple: compare first half to second half)
-    const midpoint = Math.floor(moodData.length / 2);
-    const firstHalf = moodData.slice(0, midpoint);
-    const secondHalf = moodData.slice(midpoint);
-
-    const firstAvg = firstHalf.reduce((sum, e) => sum + (e.metadata?.mood || 3), 0) / firstHalf.length;
-    const secondAvg = secondHalf.reduce((sum, e) => sum + (e.metadata?.mood || 3), 0) / secondHalf.length;
-
+    // Calculate trend safely across chronologically sorted check-ins
     let trend = 'stable';
-    if (secondAvg > firstAvg + 0.3) trend = 'improving';
-    if (secondAvg < firstAvg - 0.3) trend = 'declining';
+    if (moodData.length >= 2) {
+        const getMoodValue = (e) => {
+            const val = Number(e?.event_value ?? e?.metadata?.mood ?? 3);
+            return Number.isFinite(val) ? val : 3;
+        };
+        const midpoint = Math.floor(moodData.length / 2);
+        const firstHalf = moodData.slice(0, midpoint);
+        const secondHalf = moodData.slice(midpoint);
+
+        if (firstHalf.length > 0 && secondHalf.length > 0) {
+            const firstAvg = firstHalf.reduce((sum, e) => sum + getMoodValue(e), 0) / firstHalf.length;
+            const secondAvg = secondHalf.reduce((sum, e) => sum + getMoodValue(e), 0) / secondHalf.length;
+
+            if (secondAvg > firstAvg + 0.3) trend = 'improving';
+            if (secondAvg < firstAvg - 0.3) trend = 'declining';
+        }
+    }
 
     return {
         averageMood: totalMood / moodData.length,
@@ -257,7 +268,10 @@ function calculateAverageMood(moodByDay) {
     return moods.reduce((a, b) => a + b, 0) / moods.length;
 }
 
+export { analyzeMoodPatterns };
+
 export default {
     getYearInPixels,
-    generateInsights
+    generateInsights,
+    analyzeMoodPatterns
 };

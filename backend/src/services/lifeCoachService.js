@@ -1,6 +1,9 @@
 import { supabaseAdmin } from '../config/supabase.js';
 import aiService from './aiService.js';
 import logger from '../config/logger.js';
+import { withTimeout, extractAiText } from '../utils/aiHelpers.js';
+import { buildFallbackDayContent } from '../db/life_coach_days_seed.js';
+import { addExperiencePoints, updateStreak } from './gamificationService.js';
 import {
     CRISIS_RESPONSE,
     crisisCheck,
@@ -41,7 +44,7 @@ export async function startProgram(userId, programId) {
             .select('*')
             .eq('user_id', userId)
             .eq('program_id', programId)
-            .single();
+            .maybeSingle();
 
         if (existing) {
             return existing;
@@ -72,15 +75,26 @@ export async function startProgram(userId, programId) {
  */
 export async function getSession(userId, programId) {
     try {
-        // Get progress
-        const { data: progress } = await supabaseAdmin
-            .from('user_program_progress')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('program_id', programId)
-            .single();
+        // Get progress & program metadata
+        const [{ data: progress }, { data: program }] = await Promise.all([
+            supabaseAdmin
+                .from('user_program_progress')
+                .select('*')
+                .eq('user_id', userId)
+                .eq('program_id', programId)
+                .maybeSingle(),
+            supabaseAdmin
+                .from('life_coach_programs')
+                .select('id, title, duration_days, category, is_premium')
+                .eq('id', programId)
+                .maybeSingle(),
+        ]);
 
-        if (!progress) throw new Error('Program not started');
+        if (!progress) {
+            const err = new Error('Program not started');
+            err.statusCode = 404;
+            throw err;
+        }
 
         // Fetch day content and session chat history concurrently once progress is known
         const [
@@ -92,7 +106,7 @@ export async function getSession(userId, programId) {
                 .select('*')
                 .eq('program_id', programId)
                 .eq('day_number', progress.current_day)
-                .single(),
+                .maybeSingle(),
             supabaseAdmin
                 .from('chat_history')
                 .select('sender, message, created_at')
@@ -103,13 +117,14 @@ export async function getSession(userId, programId) {
                 .limit(30)
         ]);
 
-        if (!dayContent) throw new Error('Day content not found');
+        const resolvedDayContent = dayContent || buildFallbackDayContent(program || { id: programId }, progress.current_day);
 
         const orderedMessages = (sessionMessages || []).slice().reverse();
 
         return {
             progress,
-            content: dayContent,
+            program: program || null,
+            content: resolvedDayContent,
             session_history: orderedMessages.map((m) => ({
                 sender_type: m.sender,
                 content: m.message,
@@ -157,21 +172,25 @@ Current Exercise Instructions: "${content.exercise_instructions}"
 If the user seems ready to move on, suggest completing the daily exercise.
 `;
 
-        const response = await aiService.generateChatResponse(
-            userMessage,
-            session_history.slice(-12),
-            systemPrompt,
-            'emotional_support'
-        );
+        let response = null;
+        try {
+            response = await withTimeout(
+                aiService.generateChatResponse({
+                    userMessage,
+                    conversationHistory: session_history.slice(-12),
+                    systemPrompt,
+                    taskType: 'emotional_support',
+                }),
+                22000,
+                'Life coach generation'
+            );
+        } catch (aiErr) {
+            logger.warn(`Life coach AI timeout/failure for user ${userId}: ${aiErr.message}`);
+        }
 
         let replyText =
-            typeof response === 'string'
-                ? response
-                : response?.text ||
-                  response?.message ||
-                  response?.content ||
-                  (response?.choices && response.choices[0]?.message?.content) ||
-                  'Take a steady breath and share what feels most important about today’s step.';
+            extractAiText(response) ||
+            'Take a steady breath and share what feels most important about today’s step.';
 
         replyText = applyOutputSafetyGuard(String(replyText), userId);
 
@@ -212,10 +231,14 @@ If the user seems ready to move on, suggest completing the daily exercise.
  */
 export async function completeSession(userId, programId, notes = '') {
     try {
-        const { progress } = await getSession(userId, programId);
+        const { progress, program } = await getSession(userId, programId);
 
-        // Record completion
-        await supabaseAdmin
+        if (progress.status === 'completed') {
+            return { ...progress, alreadyCompleted: true, xpAwarded: 0 };
+        }
+
+        // Record completion idempotently for this day
+        const { error: completionError } = await supabaseAdmin
             .from('user_daily_completions')
             .insert({
                 progress_id: progress.id,
@@ -223,17 +246,15 @@ export async function completeSession(userId, programId, notes = '') {
                 user_notes: notes
             });
 
-        // Get program details to check total days
-        const { data: program } = await supabaseAdmin
-            .from('life_coach_programs')
-            .select('duration_days')
-            .eq('id', programId)
-            .single();
+        if (completionError && completionError.code !== '23505') {
+            throw completionError;
+        }
 
+        const totalDays = program?.duration_days || progress.current_day;
         let updateData = {};
 
-        if (progress.current_day >= program.duration_days) {
-            updateData = { status: 'completed', completed_at: new Date() };
+        if (progress.current_day >= totalDays) {
+            updateData = { status: 'completed', completed_at: new Date().toISOString() };
         } else {
             updateData = { current_day: progress.current_day + 1 };
         }
@@ -247,7 +268,19 @@ export async function completeSession(userId, programId, notes = '') {
             .single();
 
         if (error) throw error;
-        return data;
+
+        let xpAwarded = 0;
+        if (!completionError) {
+            xpAwarded = 25;
+            try {
+                await addExperiencePoints(userId, xpAwarded);
+                await updateStreak(userId, 'daily_checkin');
+            } catch (gamErr) {
+                logger.warn(`Life coach XP/streak update non-fatal error for user ${userId}: ${gamErr.message}`);
+            }
+        }
+
+        return { ...data, xpAwarded };
     } catch (error) {
         logger.error('Error completing session:', error);
         throw error;

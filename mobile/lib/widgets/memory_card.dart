@@ -178,6 +178,7 @@ class MemoryCard extends StatelessWidget {
       'conversation': '💬',
       'achievement': '🏆',
       'emotion': '💙',
+      'funny': '😄',
       'funny_moment': '😄',
       'breakthrough': '💡',
     };

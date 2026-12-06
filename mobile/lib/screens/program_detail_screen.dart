@@ -50,10 +50,29 @@ class _ProgramDetailScreenState extends State<ProgramDetailScreen> {
           ),
         ),
       );
+    } on HttpException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      if (e.statusCode == 403) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            action: SnackBarAction(
+              label: 'Upgrade',
+              onPressed: () => Navigator.of(context).pushNamed('/subscription'),
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to start program: $e')),
+        SnackBar(content: Text(ApiService.formatDisplayError(e, 'Failed to start program'))),
       );
     }
   }

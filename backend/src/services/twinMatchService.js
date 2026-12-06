@@ -1,6 +1,7 @@
 import logger from '../config/logger.js';
 import { supabaseAdmin } from '../config/supabase.js';
 import aiService from './aiService.js';
+import { parseAiJson } from '../utils/aiHelpers.js';
 
 const pairMatchLocks = new Map();
 
@@ -474,21 +475,21 @@ Create insights that are:
 
 Format as JSON array: ["insight1", "insight2", "insight3"]`;
 
-        const aiResult = await aiService.generateChatResponse(prompt);
-        const aiResponse = aiResult?.text || '';
+        const fallbackInsights = [
+            `${compatibility.score}% compatibility - you share strong core emotional alignment!`,
+            "Your communication and thinking patterns balance each other nicely.",
+            "Together, you create a supportive environment for personal growth."
+        ];
 
-        let insights;
-        try {
-            insights = JSON.parse(aiResponse);
-        } catch {
-            insights = [
-                `${compatibility.score}% compatibility - you share strong core emotional alignment!`,
-                "Your communication and thinking patterns balance each other nicely.",
-                "Together, you create a supportive environment for personal growth."
-            ];
-        }
+        const aiResult = await aiService.generateChatResponse({
+            userMessage: prompt,
+            taskType: 'default',
+        });
 
-        return insights;
+        const parsedInsights = parseAiJson(aiResult, fallbackInsights, { expectArray: true });
+        return Array.isArray(parsedInsights) && parsedInsights.length > 0
+            ? parsedInsights.map((i) => String(i).trim()).filter(Boolean)
+            : fallbackInsights;
     } catch (error) {
         logger.error('Error generating insights:', error);
         return [

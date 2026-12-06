@@ -225,7 +225,7 @@ export async function checkAndAwardAchievements(userId) {
                 .select('id')
                 .eq('user_id', userId)
                 .eq('achievement_type', type)
-                .single();
+                .maybeSingle();
 
             if (existing) continue; // Already unlocked
 
@@ -439,26 +439,40 @@ export async function purchaseStreakFreeze(userId, purchaseType = 'xp') {
             }
         }
 
-        // Add freeze token
+        // Add freeze token safely (preserving/initializing streak fields cleanly)
         const { data: streak } = await supabaseAdmin
             .from('user_streaks')
-            .select('freeze_tokens')
+            .select('freeze_tokens, current_streak, longest_streak, last_activity_date')
             .eq('user_id', userId)
             .eq('streak_type', 'daily_checkin')
             .maybeSingle();
 
         const nextTokens = (streak?.freeze_tokens || 0) + 1;
-        await supabaseAdmin
-            .from('user_streaks')
-            .upsert(
-                {
-                    user_id: userId,
-                    streak_type: 'daily_checkin',
+        const today = new Date().toISOString().split('T')[0];
+        if (streak) {
+            await supabaseAdmin
+                .from('user_streaks')
+                .update({
                     freeze_tokens: nextTokens,
                     last_freeze_earned: new Date().toISOString(),
-                },
-                { onConflict: 'user_id,streak_type' }
-            );
+                })
+                .eq('user_id', userId)
+                .eq('streak_type', 'daily_checkin');
+        } else {
+            await supabaseAdmin
+                .from('user_streaks')
+                .insert({
+                    user_id: userId,
+                    streak_type: 'daily_checkin',
+                    current_streak: 0,
+                    longest_streak: 0,
+                    last_activity_date: today,
+                    streak_started_at: today,
+                    total_completions: 0,
+                    freeze_tokens: nextTokens,
+                    last_freeze_earned: new Date().toISOString(),
+                });
+        }
 
         // Log purchase
         await supabaseAdmin
@@ -487,16 +501,34 @@ export async function awardFreezeToken(userId, reason = 'milestone') {
             .select('freeze_tokens')
             .eq('user_id', userId)
             .eq('streak_type', 'daily_checkin')
-            .single();
+            .maybeSingle();
 
-        await supabaseAdmin
-            .from('user_streaks')
-            .update({
-                freeze_tokens: (streak?.freeze_tokens || 0) + 1,
-                last_freeze_earned: new Date().toISOString()
-            })
-            .eq('user_id', userId)
-            .eq('streak_type', 'daily_checkin');
+        const nextTokens = (streak?.freeze_tokens || 0) + 1;
+        const today = new Date().toISOString().split('T')[0];
+        if (streak) {
+            await supabaseAdmin
+                .from('user_streaks')
+                .update({
+                    freeze_tokens: nextTokens,
+                    last_freeze_earned: new Date().toISOString()
+                })
+                .eq('user_id', userId)
+                .eq('streak_type', 'daily_checkin');
+        } else {
+            await supabaseAdmin
+                .from('user_streaks')
+                .insert({
+                    user_id: userId,
+                    streak_type: 'daily_checkin',
+                    current_streak: 0,
+                    longest_streak: 0,
+                    last_activity_date: today,
+                    streak_started_at: today,
+                    total_completions: 0,
+                    freeze_tokens: nextTokens,
+                    last_freeze_earned: new Date().toISOString(),
+                });
+        }
 
         await supabaseAdmin
             .from('streak_freeze_purchases')
@@ -523,7 +555,7 @@ export async function getFreezeStatus(userId) {
             .select('freeze_tokens, freeze_used_at, last_freeze_earned')
             .eq('user_id', userId)
             .eq('streak_type', 'daily_checkin')
-            .single();
+            .maybeSingle();
 
         const { data: history } = await supabaseAdmin
             .from('streak_freeze_purchases')
@@ -553,12 +585,21 @@ export async function getGamificationStatus(userId) {
         const [streaks, userAchievements, level] = await Promise.all([
             supabaseAdmin.from('user_streaks').select('*').eq('user_id', userId),
             supabaseAdmin.from('user_achievements').select('*').eq('user_id', userId).order('unlocked_at', { ascending: false }),
-            supabaseAdmin.from('user_levels').select('*').eq('user_id', userId).single()
+            supabaseAdmin.from('user_levels').select('*').eq('user_id', userId).maybeSingle()
         ]);
 
         // Calculate effective streaks based on last activity date
         const today = new Date().toISOString().split('T')[0];
         const effectiveStreaks = (streaks.data || []).map(streak => {
+            if (!streak.last_activity_date) {
+                return {
+                    ...streak,
+                    last_activity_date: today,
+                    effective_streak: streak.current_streak || 0,
+                    status: 'active',
+                    days_since_activity: 0
+                };
+            }
             const lastDate = new Date(streak.last_activity_date);
             const todayDate = new Date(today);
             const daysDiff = Math.floor((todayDate - lastDate) / (1000 * 60 * 60 * 24));

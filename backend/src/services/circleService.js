@@ -17,7 +17,7 @@ export async function createCircle(userId, name = 'My Growth Circle') {
             .select('circle_id')
             .eq('user_id', userId)
             .eq('is_active', true)
-            .single();
+            .maybeSingle();
 
         if (existing) {
             throw new Error('User already belongs to a circle');
@@ -66,7 +66,7 @@ export async function getUserCircle(userId) {
             .select('circle_id, role')
             .eq('user_id', userId)
             .eq('is_active', true)
-            .single();
+            .maybeSingle();
 
         if (!membership) {
             return null;
@@ -76,7 +76,11 @@ export async function getUserCircle(userId) {
             .from('growth_circles')
             .select('*')
             .eq('id', membership.circle_id)
-            .single();
+            .maybeSingle();
+
+        if (!circle) {
+            return null;
+        }
 
         // Get members count
         const { count } = await supabaseAdmin
@@ -168,7 +172,7 @@ export async function joinCircle(userId, invitationCode) {
             .select('circle_id')
             .eq('user_id', userId)
             .eq('is_active', true)
-            .single();
+            .maybeSingle();
 
         if (existing) {
             throw new Error('Already in a circle. Leave current circle first.');
@@ -180,7 +184,7 @@ export async function joinCircle(userId, invitationCode) {
             .select('*, growth_circles(*)')
             .eq('invitation_code', invitationCode.toUpperCase())
             .eq('status', 'pending')
-            .single();
+            .maybeSingle();
 
         if (!invitation) {
             throw new Error('Invalid or expired invitation code');
@@ -272,7 +276,7 @@ export async function calculateCollectiveStreak(circleId, { persist = true } = {
                 .select('current_streak, last_activity_date')
                 .eq('user_id', member.user_id)
                 .eq('streak_type', 'daily_checkin')
-                .single();
+                .maybeSingle();
 
             // Check if streak is current (within last 2 days)
             if (streak) {

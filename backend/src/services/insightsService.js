@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '../config/supabase.js';
 import aiService from './aiService.js';
 import logger from '../config/logger.js';
+import { parseAiJson } from '../utils/aiHelpers.js';
 
 /**
  * Insights Service - Generates AI-powered daily summaries and analytics
@@ -66,29 +67,16 @@ Output JSON format:
 }
 `;
 
-        const aiResult = await aiService.generateChatResponse(chatText, [], systemPrompt);
-        const analysis = aiResult?.text || '';
+        const aiResult = await aiService.generateChatResponse({
+            userMessage: chatText,
+            systemPrompt,
+            taskType: 'default',
+            responseFormat: 'json',
+        });
 
-        let parsed = null;
-        try {
-            const sanitized = analysis
-                .replace(/^```(?:json)?\s*/i, '')
-                .replace(/\s*```$/i, '')
-                .trim();
-            parsed = JSON.parse(sanitized);
-        } catch (e) {
-            const match = analysis.match(/\{[\s\S]*\}/);
-            if (match) {
-                try {
-                    parsed = JSON.parse(match[0]);
-                } catch (innerErr) {
-                    parsed = null;
-                }
-            }
-        }
-
+        const parsed = parseAiJson(aiResult, null);
         if (!parsed || typeof parsed !== 'object') {
-            logger.warn(`AI daily insight response could not be parsed as valid JSON for user ${userId}: ${analysis}`);
+            logger.warn(`AI daily insight response could not be parsed as valid JSON for user ${userId}: ${aiResult?.text || aiResult?.error || ''}`);
             return null;
         }
 

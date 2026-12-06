@@ -50,6 +50,18 @@ class ApiService {
   String _extractErrorMessage(http.Response response, String fallback) =>
       parseErrorMessage(response.body, fallback);
 
+  Never _throwHttpError(http.Response response, String fallback) {
+    throw HttpException(_extractErrorMessage(response, fallback), response.statusCode);
+  }
+
+  static String formatDisplayError(Object error,
+      [String fallback = 'Something went wrong']) {
+    if (error is HttpException) return error.message;
+    if (error is RateLimitException) return error.message;
+    final raw = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
+    return raw.isEmpty ? fallback : raw;
+  }
+
   Map<String, String> get _headers {
     // Dynamically get the latest token from Supabase SDK
     // This handles auto-refresh automatically
@@ -71,7 +83,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load memories');
+    _throwHttpError(response, 'Failed to load memories');
   }
 
   Future<void> toggleMemoryFavorite(String memoryId) async {
@@ -80,7 +92,7 @@ class ApiService {
       headers: _headers,
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to toggle favorite');
+      _throwHttpError(response, 'Failed to toggle favorite');
     }
   }
 
@@ -93,7 +105,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load gamification status');
+    _throwHttpError(response, 'Failed to load gamification status');
   }
 
   // Daily endpoints
@@ -105,7 +117,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load challenges');
+    _throwHttpError(response, 'Failed to load challenges');
   }
 
   Future<Map<String, dynamic>> completeChallenge(String challengeId, {Map<String, dynamic>? inputs}) async {
@@ -117,7 +129,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
-    throw Exception('Failed to complete challenge (Status ${response.statusCode})');
+    _throwHttpError(response, 'Failed to complete challenge');
   }
 
   Future<void> submitMoodCheckIn(int mood, String? note) async {
@@ -127,7 +139,7 @@ class ApiService {
       body: json.encode({'mood': mood, 'note': note}),
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to submit mood');
+      _throwHttpError(response, 'Failed to submit mood');
     }
   }
 
@@ -139,7 +151,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load mood history');
+    _throwHttpError(response, 'Failed to load mood history');
   }
 
   // Personality endpoints
@@ -316,7 +328,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load achievements');
+    _throwHttpError(response, 'Failed to load achievements');
   }
 
   Future<Map<String, dynamic>> getStreaks() async {
@@ -327,7 +339,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load streaks');
+    _throwHttpError(response, 'Failed to load streaks');
   }
 
   Future<Map<String, dynamic>> getLevel() async {
@@ -338,7 +350,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load level');
+    _throwHttpError(response, 'Failed to load level');
   }
 
   Future<Map<String, dynamic>> sendMessage(String message, String mode,
@@ -410,7 +422,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load insights');
+    _throwHttpError(response, 'Failed to load insights');
   }
 
   // Referral endpoints
@@ -422,7 +434,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load referral code');
+    _throwHttpError(response, 'Failed to load referral code');
   }
 
   Future<Map<String, dynamic>> getReferralStats() async {
@@ -433,7 +445,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load referral stats');
+    _throwHttpError(response, 'Failed to load referral stats');
   }
 
   Future<void> submitReferralCode(String code) async {
@@ -443,7 +455,7 @@ class ApiService {
       body: json.encode({'code': code}),
     );
     if (response.statusCode != 200) {
-      print('⚠️ Failed to submit referral code: Status ${response.statusCode}');
+      _throwHttpError(response, 'Failed to apply referral code');
     }
   }
 
@@ -583,7 +595,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to create circle');
+    _throwHttpError(response, 'Failed to create circle');
   }
 
   Future<Map<String, dynamic>> getMyCircle() async {
@@ -594,7 +606,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load circle');
+    _throwHttpError(response, 'Failed to load circle');
   }
 
   Future<Map<String, dynamic>> getCircleProgress(String circleId) async {
@@ -605,7 +617,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load circle progress');
+    _throwHttpError(response, 'Failed to load circle progress');
   }
 
   Future<Map<String, dynamic>> createCircleInvitation(String circleId) async {
@@ -617,7 +629,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to create invitation');
+    _throwHttpError(response, 'Failed to create invitation');
   }
 
   Future<Map<String, dynamic>> joinCircle(String code) async {
@@ -628,7 +640,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to join circle');
+    _throwHttpError(response, 'Failed to join circle');
   }
 
   Future<void> leaveCircle(String circleId) async {
@@ -637,7 +649,7 @@ class ApiService {
       headers: _headers,
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to leave circle');
+      _throwHttpError(response, 'Failed to leave circle');
     }
   }
 
@@ -650,7 +662,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load freeze status');
+    _throwHttpError(response, 'Failed to load freeze status');
   }
 
   Future<Map<String, dynamic>> purchaseStreakFreeze(String purchaseType) async {
@@ -662,7 +674,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to purchase freeze');
+    _throwHttpError(response, 'Failed to purchase freeze');
   }
 
   // Motivation Cards
@@ -674,7 +686,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load motivation card');
+    _throwHttpError(response, 'Failed to load motivation card');
   }
 
   Future<Map<String, dynamic>> generateMotivationCard() async {
@@ -686,13 +698,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    try {
-      final errorData = json.decode(response.body);
-      throw Exception(errorData['error'] ?? 'Failed to generate card');
-    } catch (e) {
-      if (e is Exception && !e.toString().contains('FormatException')) throw e;
-      throw Exception('Failed to generate card (${response.statusCode})');
-    }
+    _throwHttpError(response, 'Failed to generate card');
   }
 
   Future<void> markCardShared(String cardId, String platform) async {
@@ -702,7 +708,7 @@ class ApiService {
       body: json.encode({'platform': platform}),
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to mark as shared');
+      _throwHttpError(response, 'Failed to mark as shared');
     }
   }
 
@@ -716,7 +722,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load year calendar');
+    _throwHttpError(response, 'Failed to load year calendar');
   }
 
   Future<Map<String, dynamic>> getGrowthInsights(String period) async {
@@ -727,7 +733,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load insights');
+    _throwHttpError(response, 'Failed to load insights');
   }
 
   // Twin Match
@@ -817,7 +823,7 @@ class ApiService {
         return data;
       }
     }
-    throw Exception('Failed to load Life Coach programs');
+    _throwHttpError(response, 'Failed to load Life Coach programs');
   }
 
   Future<Map<String, dynamic>> startProgram(String programId) async {
@@ -829,8 +835,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    final data = json.decode(response.body.isEmpty ? '{}' : response.body);
-    throw Exception(data['error'] ?? 'Failed to start program');
+    _throwHttpError(response, 'Failed to start program');
   }
 
   Future<Map<String, dynamic>> getSession(String programId) async {
@@ -841,7 +846,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load session');
+    _throwHttpError(response, 'Failed to load session');
   }
 
   Future<Map<String, dynamic>> sendSessionMessage(
@@ -860,18 +865,20 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to send message');
+    _throwHttpError(response, 'Failed to send message');
   }
 
-  Future<void> completeSession(String programId, String notes) async {
+  Future<Map<String, dynamic>> completeSession(String programId, String notes) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/life-coach/session/$programId/complete'),
       headers: _headers,
       body: json.encode({'notes': notes}),
     );
-    if (response.statusCode != 200) {
-      throw Exception('Failed to complete session');
+    if (response.statusCode == 200) {
+      final decoded = json.decode(response.body);
+      return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
     }
+    _throwHttpError(response, 'Failed to complete session');
   }
 
   // Voice Message endpoint
@@ -949,7 +956,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
-    throw Exception('Failed to load notifications');
+    _throwHttpError(response, 'Failed to load notifications');
   }
 
   Future<void> markNotificationRead(String id) async {
@@ -958,7 +965,7 @@ class ApiService {
       headers: _headers,
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to mark read');
+      _throwHttpError(response, 'Failed to mark read');
     }
   }
 
@@ -968,7 +975,7 @@ class ApiService {
       headers: _headers,
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to delete notification');
+      _throwHttpError(response, 'Failed to delete notification');
     }
   }
 

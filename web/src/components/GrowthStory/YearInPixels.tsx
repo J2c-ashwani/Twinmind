@@ -96,7 +96,7 @@ export default function YearInPixels() {
                 </div>
                 <div className="text-right">
                     <p className="text-xs text-white/50">Average Mood</p>
-                    <p className="text-2xl font-bold text-white">{yearData.averageMood.toFixed(1)}</p>
+                    <p className="text-2xl font-bold text-white">{Number(yearData.averageMood ?? 0).toFixed(1)}</p>
                 </div>
             </div>
 

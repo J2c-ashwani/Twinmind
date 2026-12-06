@@ -130,8 +130,15 @@ class ApiClient {
 
     // Memory endpoints
     async getMemories(options?: { type?: string; limit?: number }) {
-        const params = new URLSearchParams(options as any);
-        return this.request(`/api/memory?${params}`);
+        const params = new URLSearchParams();
+        if (options?.type && options.type !== 'all') {
+            params.set('type', options.type);
+        }
+        if (typeof options?.limit === 'number' && Number.isFinite(options.limit)) {
+            params.set('limit', String(options.limit));
+        }
+        const query = params.toString();
+        return this.request(`/api/memory${query ? `?${query}` : ''}`);
     }
 
     async createMemory(data: {

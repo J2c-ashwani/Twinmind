@@ -39,9 +39,13 @@ export default function MemoryTimeline() {
         }
     };
 
-    const filteredMemories = memories.filter((m) =>
-        filter === 'all' ? true : m.memory_type === filter
-    );
+    const filteredMemories = memories.filter((m) => {
+        if (filter === 'all') return true;
+        if (filter === 'funny' || filter === 'funny_moment') {
+            return m.memory_type === 'funny' || m.memory_type === 'funny_moment';
+        }
+        return m.memory_type === filter;
+    });
 
     const getMemoryIcon = (type: string) => {
         const icons: Record<string, string> = {
@@ -49,6 +53,7 @@ export default function MemoryTimeline() {
             conversation: '💬',
             achievement: '🏆',
             emotion: '💙',
+            funny: '😄',
             funny_moment: '😄',
             breakthrough: '💡',
         };
@@ -72,7 +77,7 @@ export default function MemoryTimeline() {
 
             {/* Filters */}
             <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
-                {['all', 'milestone', 'conversation', 'achievement', 'emotion', 'funny_moment', 'breakthrough'].map((type) => (
+                {['all', 'milestone', 'conversation', 'achievement', 'emotion', 'funny', 'breakthrough'].map((type) => (
                     <button
                         key={type}
                         onClick={() => setFilter(type)}

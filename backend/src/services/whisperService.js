@@ -6,6 +6,7 @@ import logger from '../config/logger.js';
 import geminiService from './geminiService.js';
 import cloudflareService from './cloudflareService.js';
 import groqService from './groqService.js';
+import { withTimeout } from '../utils/aiHelpers.js';
 
 const unlink = promisify(fs.unlink);
 
@@ -43,17 +44,24 @@ export async function transcribeAudio(audioFilePath) {
         const mimeType = mimeTypes[ext] || 'audio/webm';
 
         const model = geminiService.flashModel;
-        const result = await model.generateContent([
-            {
-                inlineData: {
-                    mimeType: mimeType,
-                    data: base64Audio
-                }
-            },
-            { text: "Transcribe this audio accurately. Return ONLY the transcribed text, nothing else." }
-        ]);
+        const result = await withTimeout(
+            model.generateContent([
+                {
+                    inlineData: {
+                        mimeType: mimeType,
+                        data: base64Audio
+                    }
+                },
+                { text: "Transcribe this audio accurately. Return ONLY the transcribed text, nothing else." }
+            ]),
+            10000,
+            'Gemini Whisper transcription'
+        );
 
         const transcription = result.response.text().trim();
+        if (!transcription) {
+            throw new Error('Gemini returned empty audio transcription');
+        }
         logger.info(`Gemini transcription complete: ${transcription.substring(0, 50)}...`);
         return transcription;
 

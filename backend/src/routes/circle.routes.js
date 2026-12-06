@@ -13,6 +13,7 @@ import {
     isCircleMember,
 } from '../services/circleService.js';
 import logger from '../config/logger.js';
+import { getWebAppUrl } from '../utils/aiHelpers.js';
 
 const router = express.Router();
 
@@ -93,7 +94,7 @@ router.post('/:id/invite', authenticateUser, validateUuidParam('id'), async (req
 
         res.json({
             invitation,
-            invite_link: `${process.env.WEB_APP_URL || 'http://localhost:3000'}/growth-circles?invite=${invitation.invitation_code}`,
+            invite_link: `${getWebAppUrl()}/growth-circles?invite=${invitation.invitation_code}`,
         });
     } catch (error) {
         logger.error('Error creating invitation:', error);

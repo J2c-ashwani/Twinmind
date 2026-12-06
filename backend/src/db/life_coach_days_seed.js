@@ -1,0 +1,206 @@
+/**
+ * Curated daily curriculum for all seeded Life Coach programs.
+ * Ensures every day 1..duration_days across free and Pro programs has
+ * structured title, goal, initial_prompt, and exercise_instructions.
+ */
+
+export const PROGRAM_IDS = {
+    DAILY_GRATITUDE: '0ea18930-ffd4-4252-a100-9e0ff82f98a9',
+    ANXIETY_RELIEF_JOURNEY: 'af98527d-2e85-41d9-88da-e56ca81b8d63',
+    CONFIDENCE_BUILDER: 'd214f79d-e710-41fb-b579-f25d26d9bf96',
+    EQ_MASTERY: '5f7eb1fa-9049-492f-a287-492585a8667c',
+    CAREER_GROWTH: 'ec03bfe9-0fea-43d2-af7d-50dfac8b102f',
+    DAILY_MINDFULNESS: '903821c0-ec3f-4100-b23c-90734db65f21',
+    RELATIONSHIP_HEALING: 'a756507b-e4e8-4371-b7c9-a6bd46243178',
+};
+
+function expandDays(programId, startDay, entries) {
+    return entries.map(([title, goal, initial_prompt, exercise_instructions], idx) => ({
+        program_id: programId,
+        day_number: startDay + idx,
+        title,
+        goal,
+        initial_prompt,
+        exercise_instructions,
+    }));
+}
+
+// Daily Gratitude Practice already has days 1..3 seeded; days 4..30 follow here.
+const DAILY_GRATITUDE_DAYS_4_TO_30 = expandDays(PROGRAM_IDS.DAILY_GRATITUDE, 4, [
+    ['Notice Tiny Joys', 'Spot ordinary moments that quietly lift your mood', 'Welcome to Day 4. What small 30-second moment today brought you a flicker of warmth or relief?', 'Write down 3 microscopic moments you almost missed today.'],
+    ['Body Appreciation', 'Thank your body for what it carries you through', 'Day 5 focuses on your body. Beyond how it looks, what is one quiet thing your body did for you today?', 'Place a hand on your chest and thank your body for 2 daily functions it performs automatically.'],
+    ['Sensory Anchor', 'Ground gratitude in sound, taste, and light', 'What sensory detail today — a sound, smell, flavor, or pocket of light — felt grounding?', 'Pause during one meal or drink today and name 3 textures or flavors slowly.'],
+    ['Week 1 Reflection', 'Notice what seven days of attention shifted', 'Congratulations on completing Week 1! Which gratitude moment surprised you most this week?', 'Re-read your notes from Days 1–6 and underline a pattern in what nourishes you.'],
+    ['Effort Over Outcome', 'Appreciate your persistence, not only finished results', 'Day 8: Where did you show up with honest effort this week, even if the outcome is still unfolding?', 'Write a two-sentence thank-you note to yourself for trying when it was not easy.'],
+    ['Quiet Supporters', 'Recognize background help from people you rarely thank', 'Think about someone whose small daily work made your week smoother. Who came to mind?', 'Send a 1-sentence genuine thank-you message to someone today.'],
+    ['Friction Turning Into Clarity', 'Find what a tough moment protected or taught you', 'Without forcing fake positivity, what did a recent frustrating situation help you see more clearly?', 'Write: "That challenge was hard, and it showed me I value..."'],
+    ['Home Comforts', 'Reconnect with the shelter and tools around you', 'Look around the room you are in right now. Which everyday object quietly makes your life easier?', 'Pick 3 ordinary items in your space and notice how life feels with them vs. without them.'],
+    ['Unspoken Strengths', 'Notice traits you rely on without praising', 'What personality trait helped you handle stress this month that you usually take for granted?', 'List 2 strengths friends come to you for, and recall one moment you used each.'],
+    ['Learning From Mistakes', 'Turn self-criticism into gratitude for growth', 'Think of a past mistake you used to cringe at. How did it upgrade how you move now?', 'Reframe one lingering regret into a lesson you now carry forward.'],
+    ['Midpoint Check-In', 'Measure how your baseline attention has evolved', 'Two weeks in! Has your mind been scanning for what is missing, or noticing what is present?', 'Rate your calm from 1 to 10 today and jot down one habit worth keeping.'],
+    ['Nature & Sky', 'Connect gratitude to the natural world around you', 'When did you last notice the sky, trees, breeze, or sunlight without rushing past it?', 'Step outside or look out a window for 2 minutes and describe 3 natural details.'],
+    ['Creative Sparks', 'Thank music, stories, or ideas that kept you company', 'What song, film, book, or line from a conversation lifted you during a hard week?', 'Queue one piece of music or art that steadies you and listen without multitasking.'],
+    ['Boundaries & Rest', 'Appreciate saying no when your energy needed protection', 'Day 17: Where did resting or saying no recently protect your peace?', 'Write down one boundary you are glad you kept this month.'],
+    ['Forgiving Yourself Gently', 'Release harsh self-talk with steadier gratitude', 'What part of yourself needs appreciation instead of criticism today?', 'Say or write one compassionate sentence you would offer a tired friend.'],
+    ['Shared Laughter', 'Recall humor that broke heavy tension', 'When did a real laugh — even a tired laugh — lighten your shoulders recently?', 'Remember who or what made you laugh lately and capture that memory in a line.'],
+    ['Skills You Built', 'Acknowledge competence earned step by step', 'What do you handle effortlessly today that felt intimidating two years ago?', 'Write down 3 skills you built through patience and repetition.'],
+    ['Week 3 Anchor', 'See what genuinely fuels your daily mood', 'Three weeks in: What kind of gratitude feels deepest for you — people, progress, or simple calm?', 'Pick one daily trigger (morning tea, commute, bedtime) to pair with one grateful thought.'],
+    ['Unexpected Detours', 'Honor doors that closed for a wiser path', 'Look back a year or two: what rejected plan ended up sparing you or redirecting you well?', 'Describe one detour that turned out kinder than your original plan.'],
+    ['Tools & Technology', 'Notice clean access, connection, and learning', 'What piece of knowledge, access, or connection did today give you that once felt out of reach?', 'Pause before opening your phone next time and appreciate one real benefit it enables.'],
+    ['Emotional Honesty', 'Thank your feelings for acting as honest signals', 'Even heavy emotions protect boundaries. What feeling recently tried to show you what matters?', 'Name your loudest feeling today and thank it for its signal before letting it soften.'],
+    ['A Memory Worth Keeping', 'Revisit a moment that still warms you', 'Tell me about one personal memory that always brings back a quiet smile.', 'Spend 2 minutes picturing the details of that memory — place, light, and feeling.'],
+    ['Future Self Gift', 'Thank the habits you are planting right now', 'What small choice are you making today that your future self six months from now will thank you for?', 'Write one tiny promise for tomorrow that takes under 5 minutes.'],
+    ['Generosity & Giving', 'Feel how offering care steadies your own heart', 'When did helping, listening, or encouraging someone else end up grounding you too?', 'Do one discreet kind act today — hold space, share praise, or lend a hand.'],
+    ['Calm Mornings & Evenings', 'Build gratitude into transitions', 'What transition part of your day needs more gentleness — waking up or winding down?', 'Choose one transition tonight and replace scrolling with 3 slow breaths and 1 thankfulness.'],
+    ['Resilience Inventory', 'Honor everything you survived to stand here today', 'Day 29: Looking back across hard seasons, what quietly kept you going until today?', 'Write: "I am still here, and I credit..." with 3 honest truths.'],
+    ['30-Day Gratitude Manifesto', 'Carry gratitude forward as a lived lens', 'You reached Day 30! How has practicing gratitude daily changed the way you talk to yourself?', 'Write your 3-line personal gratitude rule for tough weeks ahead.'],
+]);
+
+const ANXIETY_RELIEF_JOURNEY_DAYS = expandDays(PROGRAM_IDS.ANXIETY_RELIEF_JOURNEY, 1, [
+    ['Mapping Your Nervous System', 'Separate acute worry from physical stress response', 'Welcome to Day 1 of Anxiety Relief Journey. When worry spikes today, what is the very first clue your body gives you?', 'Notice 3 physical signs of worry today without trying to fix them right away.'],
+    ['Physiological Sigh & Downshift', 'Calm heart rate quickly using exhale-focused breathing', 'Your breath signals safety faster than thoughts can. How tense are your shoulders and jaw right now on a 1–10 scale?', 'Practice 5 slow double-inhale sighs with long, unhurried exhales.'],
+    ['Thought vs. Fact Filtering', 'Untangle anxious predictions from observable facts', 'Anxiety often disguises guesses as certainties. What worry has been repeating in your head like a headline today?', 'Write your worry in column A, then list 2 strictly observable facts in column B.'],
+    ['Reducing Hidden Stimuli', 'Spot caffeine, doomscrolling, and urgency traps', 'Looking closely at yesterday, what digital habit or schedule habit amplified your background agitation?', 'Set one 60-minute screen-free buffer today — ideally right before sleep or right after waking.'],
+    ['Worry Scheduling', 'Contain endless rumination into a bounded 10-minute slot', 'What happens when a non-urgent worry pops up while you are trying to work or rest?', 'Write nagging worries on a quick list to review at 6 PM for 10 minutes instead of all day.'],
+    ['Tiny Action Momentum', 'Break paralysis by acting on one 2-minute step', 'Avoidance feeds anxiety more than difficulty does. Which small avoided task has been weighing on you quietly?', 'Complete just the first 2 minutes of that task without judging the whole finish line.'],
+    ['Your Personal Calm Playbook', 'Build a repeatable protocol for future flare-ups', 'You made it to Day 7! Out of breathing, fact-checking, boundaries, and tiny action, which tool steadied you most?', 'Write a 3-step emergency card you can open the next time overwhelm starts rising.'],
+]);
+
+const CONFIDENCE_BUILDER_DAYS = expandDays(PROGRAM_IDS.CONFIDENCE_BUILDER, 1, [
+    ['Honest Confidence Audit', 'Identify where self-doubt shrinks your voice', 'Welcome to Confidence Builder Day 1. In which area — work, social settings, or creative risks — do you second-guess yourself fastest?', 'Rate your confidence 1–10 across work, relationships, and decisions, and circle the lowest one.'],
+    ['Silencing the Inner Heckler', 'Spot harsh all-or-nothing self-talk early', 'What exact sentence does your inner critic repeat whenever you are about to try something visible?', 'Rewrite that critical sentence in the plain tone a fair mentor would actually use.'],
+    ['Keeping Micro-Promises', 'Earn self-trust through tiny finished commitments', 'Self-confidence grows when your brain trusts that you follow through. What tiny 5-minute promise can you finish today?', 'Pick one tiny promise and complete it before tonight to register a clean win.'],
+    ['Posture & Vocal Grounding', 'Use physical presence to signal calm certainty', 'Notice how you sit or speak when feeling unsure. What changes when your spine lengthens and you slow down 10%?', 'Before one conversation today, drop your shoulders, exhale, and speak your first sentence slower.'],
+    ['Stop Pre-Apologizing', 'Drop unnecessary qualifiers like "just" or "sorry"', 'Where do you catch yourself cushioning reasonable requests with extra apologies?', 'Replace one unnecessary "Sorry to bother..." today with a direct, warm "Could we..." or "Thank you for..."'],
+    ['Evidence Locker', 'Collect concrete proof of your competence', 'Imposter feelings thrive when we forget real wins. Tell me about a challenge you solved even though you doubted yourself at first.', 'Write 5 real problems you have handled over the last year in a quick note on your phone.'],
+    ['Midpoint Calibration', 'Review Week 1 wins and refine your focus', 'One week in! Which shift — vocal pacing, fewer apologies, or keeping micro-promises — changed how you felt most?', 'Write one area where you showed slightly more courage this week than last week.'],
+    ['Reframing Awkward Moments', 'Recover from missteps without spiraling for days', 'What small awkward moment tends to replay in your mind far longer than anyone else remembers?', 'Ask: "Would I judge a friend this harshly for the same slip?" and write the fairer take.'],
+    ['Clean Boundaries', 'Hold your time and energy with calm directness', 'Confidence includes saying no without writing a three-paragraph excuse. Where do you feel overcommitted right now?', 'Practice a polite, firm 1-sentence "No" or "Not this week, thanks" when pressure shows up.'],
+    ['Asking Directly', 'Make clear requests instead of hinting and hoping', 'What feedback, support, or opportunity have you hesitated to ask for directly?', 'Draft one crisp, respectful ask in 2 sentences and send or schedule it if ready.'],
+    ['Preparation Without Perfectionism', 'Prepare thoroughly, then ship at 85% instead of stalling', 'Where does waiting to feel "100% ready" keep your best work stuck in drafts?', 'Share, submit, or test one work-in-progress today before polishing it to death.'],
+    ['Holding Eye Contact & Pauses', 'Stay calm during silence instead of rushing to fill it', 'Why do silences in meetings or social talks make us rush to explain?', 'In one conversation today, pause for 2 full beats after finishing your point.'],
+    ['Handling Criticism Cleanly', 'Extract useful feedback while rejecting disrespect', 'How do you usually react inside when someone critiques something you cared about?', 'Separate any recent feedback into: (1) Useful data, and (2) Tone/noise you can let go of.'],
+    ['Your Bold Next Step', 'Lock in a brave goal backed by daily evidence', 'Day 14! You have built two weeks of evidence. What next step feels meaningfully stretching — yet totally doable?', 'Commit to one visible action for the next 7 days and name how you will celebrate completing it.'],
+]);
+
+const EQ_MASTERY_DAYS = expandDays(PROGRAM_IDS.EQ_MASTERY, 1, [
+    ['Emotional Vocabulary', 'Move past "fine" or "stressed" to exact feeling words', 'Welcome to Day 1 of Emotional Intelligence Mastery. Beyond tired, okay, or stressed, what two exact emotions are present in you right now?', 'Use three specific words (e.g., restless, hopeful, guarded) during three check-ins today.'],
+    ['The 90-Second Wave', 'Observe emotional adrenaline crest before reacting', 'Notice how fast an irritation wants an instant reply. How does a trigger feel in the first 30 seconds?', 'Next time annoyance flares today, pause for 90 quiet seconds before typing or speaking.'],
+    ['Trigger Root Causes', 'Uncover what unmet value hides beneath frustration', 'Think of the last thing that irritated you disproportionate to the moment. Which core value or need felt brushed aside?', 'Complete: "When X happened, it stung because I need/value..."'],
+    ['Mindful Self-Regulation', 'Reset between high-pressure conversations cleanly', 'How cleanly do you switch gears after a draining meeting or argument?', 'Take 60 seconds after any stressful call to stand, shake out your hands, and drop shoulders.'],
+    ['Spot Emotional Contagion', 'Sense others’ moods without absorbing them as yours', 'Whose stress or urgency do you tend to soak up like a sponge?', 'Repeat silently: "That feeling belongs to their plate, not mine — I can care without drowning."'],
+    ['Empathy vs. Fixing', 'Listen to understand before offering solutions', 'When someone vents to you, do you rush to fix the problem or validate the feeling first?', 'In one talk today, reflect back what you heard ("That sounds exhausting") before giving advice.'],
+    ['Week 1 Synthesis', 'Audit your awareness and reaction speed', 'Week 1 complete! Where did pausing before reacting change the outcome of a moment this week?', 'Jot down one trigger you navigated better than you would have a month ago.'],
+    ['Reading Subtext Gently', 'Listen for unmet worries beneath sharp or quiet replies', 'Think of someone who seemed distant or snappy recently. What quiet pressure might be sitting behind their words?', 'Separate literal words from possible unspoken feelings without mind-reading blindly.'],
+    ['Non-Violent Observation', 'Describe behavior factually without labels or blame', 'When discussing friction, we often jump to "You always..." How does framing just what happened sound instead?', 'Rewrite one grievance starting strictly with observable facts + "I felt...".'],
+    ['Repair Over Pride', 'Step toward clean repair after tension instead of icing out', 'What usually blocks you from initiating calm repair after a misunderstanding?', 'Identify one small tense thread worth clarifying cleanly instead of letting it linger.'],
+    ['Assertiveness With Warmth', 'Hold firmness and respect at the same time', 'Where do you swing between holding back quietly and snapping abruptly?', 'Draft a sentence that holds your boundary calmly without heat or apology.'],
+    ['Emotional Agility Under Change', 'Adapt plans cleanly when uncertainty lands', 'How do you react internally when carefully made plans shift last-minute?', 'Name one uncontrollable variable this week and identify one controllable step alongside it.'],
+    ['Defensiveness Radar', 'Notice when ego protects itself instead of hearing truth', 'What physical signal tells you your defenses just went up during feedback?', 'Notice your posture when hearing correction today, unclench hands, and ask one clarifying question.'],
+    ['Week 2 Review', 'Track empathy and clarity in real relationships', 'Two weeks done! Which conversation felt noticeably warmer or clearer because of how you listened?', 'Write down two insights you learned about someone else simply by slowing down.'],
+    ['Shame vs. Guilt', 'Distinguish "I did wrong" from "I am flawed"', 'When you mess up, do you focus on repairing the error or attacking your character?', 'Turn one self-blaming thought into a concrete repair step today.'],
+    ['Joy Expansion', 'Share good news actively and receive praise gracefully', 'How comfortably do you celebrate your own wins without minimizing them?', 'When someone compliments you today, reply simply: "Thank you — I worked hard on that."'],
+    ['Navigating Difficult Personalities', 'Stay grounded around blame-shifters or chaos', 'Which communication style drains your patience quickest right now?', 'Plan a 1-line calm boundary you will use with high-drama dynamics ("Let’s revisit once we have facts").'],
+    ['Values-Driven Decisions', 'Align big choices with emotional truth and logic', 'Is there a choice on your plate where logic says yes while your gut tightens?', 'List your top 3 core values and check whether your current priority matches them.'],
+    ['Co-Regulation Leadership', 'Set calm tone in tense rooms or calls', 'People borrow the nervous system steadiness of the calmest voice in the room. When can you bring grounded energy today?', 'Enter one meeting or family call intentionally 15% slower and steadier.'],
+    ['Compassion Without Burnout', 'Support others while guarding emotional reserves', 'Where does caring deeply start tipping into resentment because your own tank is empty?', 'Identify one restorative activity you will protect non-negotiably this week.'],
+    ['EQ Mastery Integration', 'Lock in your emotional operating principles', 'Day 21 — mastery reached! Looking back across three weeks, what emotional habit changed your daily life most?', 'Write your 3 personal EQ rules for pausing, listening, and holding boundaries cleanly.'],
+]);
+
+const CAREER_GROWTH_DAYS = expandDays(PROGRAM_IDS.CAREER_GROWTH, 1, [
+    ['Career North Star', 'Clarify what meaningful impact and growth look like for you', 'Welcome to Career Growth Accelerator Day 1. One year from today, what would make you genuinely proud of your work trajectory?', 'Write a clear 2-sentence target for your next 12 months of career growth.'],
+    ['Energy & Impact Audit', 'Separate high-leverage tasks from busywork', 'Which recurring work task drains your energy while moving the needle almost zero?', 'Highlight your top 2 high-leverage activities this week vs. 2 low-impact time sinks.'],
+    ['Deep Work Blocks', 'Protect uninterrupted focus for hard craft', 'How many clean 45-minute distraction-free blocks do you actually protect in a week?', 'Schedule one non-negotiable 45-minute deep work block tomorrow and turn off pings.'],
+    ['Skill Gap Mapping', 'Spot the 1–2 capabilities multiplying your value', 'What single skill, if sharpened noticeably in 90 days, would expand your career options fastest?', 'Pick one high-ROI skill and find one 20-minute learning/practice slot this week.'],
+    ['Visible Impact Log', 'Track metrics, wins, and solved problems weekly', 'If asked today what your biggest contribution this quarter was, how quickly could you summarize it with numbers?', 'Start a "Brag / Impact Log" doc and enter 3 real outcomes you drove recently.'],
+    ['Stakeholder Alignment', 'Understand what decision-makers actually measure', 'Do you know your manager’s or clients’ top 2 headaches this quarter?', 'Write down what success looks like for your main stakeholder right now.'],
+    ['Week 1 Calibration', 'Tighten focus and cut non-essential drag', 'Week 1 complete! Which change freed up real momentum or clarity for you this week?', 'Drop or delegate 1 low-value commitment before Monday begins.'],
+    ['Proactive Problem Solving', 'Bring proposed solutions alongside blockers', 'When escalating an obstacle, do you bring options or only report the fire?', 'For your next tricky issue, draft Option A (fast), Option B (thorough), and your recommendation.'],
+    ['Clear Written Updates', 'Communicate status, risks, and asks cleanly', 'Where could tighter asynchronous updates save back-and-forth meetings for your team?', 'Send one crisp bullet-point update (Progress / Blocker / Next step) cleanly today.'],
+    ['Managing Up Cleanly', 'Clarify priorities before spinning on wrong work', 'Are there any ambiguous expectations on your current project that deserve a 5-minute alignment?', 'Send one clarifying check ("Confirming priority is A before B — sound right?").'],
+    ['Feedback Seeking', 'Invite specific actionable critique before reviews', 'Instead of "How am I doing?", what specific aspect of your work wants honest eyes right now?', 'Ask a trusted peer or lead: "What is one thing I could sharpen on this deliverable?"'],
+    ['Say No With Strategy', 'Protect scope cleanly without looking unhelpful', 'Where does saying yes to everything dilute the quality of your flagship work?', 'Practice trading priorities: "I can take X on if we move Y to next week — which wins?"'],
+    ['Networking With Substance', 'Maintain genuine peer ties before you need a favor', 'Who in your industry or network do you respect whose work you haven’t caught up on lately?', 'Send a warm, zero-ask note sharing a thoughtful observation on someone’s work.'],
+    ['Mid-Program Sprint Check', 'Audit progress halfway through 30 days', 'Two weeks down! How much sharper do your weekly priorities and communication feel?', 'Pick one stalled career initiative and identify its very next physical milestone.'],
+    ['Public Voice & Ownership', 'Share lessons and speak up clearly in key rooms', 'Where do you hold smart insights quietly in meetings until someone else says them?', 'Commit to sharing one structured point early in your next group meeting.'],
+    ['Building Leverage Systems', 'Turn repeated work into templates, docs, or checklists', 'What annoying thing have you solved three times manually this month?', 'Spend 15 minutes turning one repeated workflow into a reusable checklist or template.'],
+    ['Negotiation Readiness', 'Prepare market value and proof calmly', 'When discussing scope, rates, or promotion, what concrete value stories back you up?', 'Document 3 quantifiable problems you prevented, sped up, or unlocked.'],
+    ['Decisive Trade-Offs', 'Choose fast on reversible calls so energy stays sharp', 'Which reversible decision have you been overthinking for days?', 'Classify open choices as Type 1 (hard to reverse) vs Type 2 (reversible), and settle one Type 2 today.'],
+    ['Cross-Functional Influence', 'Build trust across teams without formal authority', 'Who outside your immediate circle impacts whether your projects succeed smoothly?', 'Offer 15 minutes of proactive context-sharing or help to an adjacent teammate.'],
+    ['Preventing Career Burnout', 'Build sustainable pace over sporadic heroics', 'Where are late-night pushes compensating for unclear boundaries or weak planning?', 'Define one clear daily shutdown ritual to separate work from recovery cleanly.'],
+    ['Week 3 Reflection', 'Check visibility, leverage, and energy balance', 'Three weeks complete! What conversation or boundary felt most empowering this week?', 'Update your Impact Log with Week 3 concrete outcomes.'],
+    ['Mentorship Both Ways', 'Learn from seniors while sharpening juniors', 'What practical shortcut you learned the hard way would save someone earlier on months?', 'Offer clear actionable advice or feedback to one teammate or peer today.'],
+    ['Handling High-Stakes Pushback', 'Stay data-led and composed under scrutiny', 'How steady do you stay when an idea you care about gets tough questions?', 'Prepare a calm 3-point defense for your top recommendation — pros, risks, mitigation.'],
+    ['Storytelling For Leadership', 'Frame work around user pain and business stakes', 'When pitching ideas, do you start with implementation details or the problem it solves?', 'Rewrite one project pitch leading with "Who hurts today & what improves if we do this".'],
+    ['Spot Emerging Trends', 'Scan shifts changing your craft over the next 2 years', 'What new tool or shift in your field are peers still ignoring that you can learn early?', 'Read or build with one emerging workflow for 25 focused minutes today.'],
+    ['Reclaiming Deep Creativity', 'Step away from inbox reactivity into big thinking', 'If you blocked 2 hours with zero Slack/email for pure strategy, what question would you tackle?', 'Capture that strategic question and outline 3 bold approaches to it.'],
+    ['90-Day Promotion/Growth Plan', 'Map the next concrete leap clearly', 'Looking ahead 90 days, what measurable milestone makes your next career step undeniable?', 'Write 3 milestones across Execution, Ownership, and Visibility for the next quarter.'],
+    ['Pitching Yourself Clearly', 'Explain what you do and excel at in 20 seconds', 'How cleanly can you describe your unique value when someone asks what you specialize in?', 'Draft and say aloud your crisp 2-sentence professional positioning statement.'],
+    ['Pruning Dead Projects', 'Release outdated goals gracefully to back winners', 'What lingering side obligation deserves a clean sunset so your main bet wins?', 'Decide cleanly on 1 commitment to pause or sunset this month.'],
+    ['Executive Career Blueprint', 'Lock in systems, positioning, and unstoppable momentum', 'Day 30 achieved! What 3 career habits from this month are now non-negotiable parts of your routine?', 'Write your ongoing Friday 15-minute review ritual: wins logged, priorities set, energy checked.'],
+]);
+
+const DAILY_MINDFULNESS_DAYS = expandDays(PROGRAM_IDS.DAILY_MINDFULNESS, 1, [
+    ['Arriving In The Present', 'Notice attention wandering without self-judgment', 'Welcome to Day 1 of Daily Mindfulness Practice. Right at this moment, how fast is your mind jumping between tomorrow and yesterday?', 'Take 3 uninterrupted minutes focusing strictly on the sensation of air moving in and out.'],
+    ['Breath As Anchor', 'Return gently whenever distraction pulls focus', 'Each time you notice your mind drifted and bring it back, that IS the mental rep. What kept hijacking your attention today?', 'Set a 4-minute timer, count exhales 1 to 10, and restart calmly whenever thoughts wander.'],
+    ['Sounds & Space', 'Listen openly without labeling things good or bad', 'Close your eyes for a few seconds right now: what is the farthest sound you hear, and the closest sound?', 'Sit quietly for 3 minutes letting ambient sounds arrive and fade like background waves.'],
+    ['Mindful Eating & Movement', 'Break autopilot in one daily routine', 'What routine thing did you do on total autopilot today without tasting or feeling it?', 'Choose one daily ritual — drinking tea, walking stairs, washing hands — and feel every physical sensation.'],
+    ['Observing Thoughts Like Weather', 'Watch worries pass without climbing inside every one', 'What recurring thought feels sticky right now? Imagine placing it on a passing leaf in a stream.', 'Practice labeling thoughts silently for 3 minutes simply as "planning", "worrying", or "remembering".'],
+    ['Body-Up Relaxation', 'Soften hidden tension stored in brow, jaw, and shoulders', 'Quick check: drop your tongue from the roof of your mouth, relax your brow, and lower your shoulders. Feel the contrast?', 'Spend 4 minutes scanning slowly from forehead to toes, loosening each tense area on an exhale.'],
+    ['Carrying Stillness Into Noise', 'Integrate calm micro-pauses into busy schedules', 'Day 7! How has taking a few mindful minutes changed the pace of your reactions this week?', 'Set two tiny daily triggers (e.g., before unlocking your phone in the morning) for 2 slow mindful breaths.'],
+]);
+
+const RELATIONSHIP_HEALING_DAYS = expandDays(PROGRAM_IDS.RELATIONSHIP_HEALING, 1, [
+    ['Honest Relationship Inventory', 'Look clearly at patterns shaping closeness and hurt', 'Welcome to Day 1 of Relationship Healing. What recurring pattern in a close bond — family, romantic, or friendship — weighs on you most right now?', 'Name one relationship you want to heal or clarify, and capture how you truly feel in 3 honest lines.'],
+    ['Attachment & Safety Signals', 'Notice when you chase closeness vs. pull back into walls', 'Under stress or distance, do you tend to over-explain and pursue, or shut down and act fine?', 'Reflect on one recent conflict and spot which protective habit took over the wheel.'],
+    ['Separating Story From Reality', 'Challenge painful assumptions before acting on them', 'When someone pulls away or misses something important, what painful story does your mind write right away?', 'Write the raw fear-story, then write one alternative explanation rooted strictly in facts.'],
+    ['Grieving Unmet Expectations', 'Acknowledge hurt honestly without turning bitter', 'Part of healing is admitting what hurt instead of minimizing it ("it wasn’t a big deal"). What deserved acknowledgment?', 'Write one compassionate paragraph validating what younger or past-you needed and missed.'],
+    ['Holding Standards Without Walls', 'Tell the difference between healthy boundaries and punishment', 'Are your boundaries protecting your wellbeing, or occasionally keeping good connection locked out out of fear?', 'Check one boundary you hold: does it invite honesty, or shut people out prematurely?'],
+    ['Listening Past Defensiveness', 'Stay curious during difficult honesty', 'Think of a hard conversation you have been dodging. What are you most afraid the other person might say?', 'Write down how you can ask an open question without attacking or retreating.'],
+    ['Midpoint Grounding', 'Celebrate clarity and self-respect gained in Week 1', 'One week complete! How has examining your patterns changed how you view yourself in relationships?', 'Write 2 non-negotiable qualities of healthy connection you refuse to compromise again.'],
+    ['Clean Accountability', 'Own your share clearly without carrying everyone else’s', 'Look at a past rupture with fairness: what was honestly 100% yours to learn, and what belonged strictly to them?', 'Divide one situation cleanly into two columns: "My part" and "Not mine to fix".'],
+    ['Apology & Forgiveness Nuance', 'Know when reconciliation fits and when quiet release fits', 'Forgiving or releasing resentment is often about freeing your own shoulders — even without forgetting boundaries. What feels ready to soften?', 'Notice whether a bond needs direct repair conversation or peaceful internal closure.'],
+    ['Speaking Need Without Shame', 'Ask for closeness, reassurance, or space plainly', 'Why does needing support or reassurance sometimes feel embarrassing to admit directly?', 'Practice framing a need warmly: "It helps me feel steady when we..." instead of testing someone silently.'],
+    ['Spotting Green Flags', 'Teach your nervous system to trust calm consistency', 'Have you ever confused emotional intensity or unpredictability for chemistry while overlooking steady kindness?', 'List 4 "green flags" — like consistency, repair after conflict, and respect for your no.'],
+    ['Rebuilding Self-Connection First', 'Stop outsourcing all emotional safety to one person', 'How do you feel when you anchor your daily joy across hobbies, friends, and solo rest — not just one bond?', 'Plan one solo or friend activity this week that genuinely fills your own cup.'],
+    ['Crafting The Repair Or Closure Note', 'Prepare clear, honest communication on your terms', 'If there is something unsaid that needs clear air — whether sent or unsent — what is the core truth at its heart?', 'Draft an unsent (or ready-to-send) honest 5-sentence message in a calm, respectful tone.'],
+    ['Moving Forward Open & Wise', 'Carry openness balanced with clear boundaries', 'Day 14 complete! How ready do you feel now to build safer, more honest connections going forward?', 'Write your 3-line relationship pledge covering honesty, self-respect, and calm communication.'],
+]);
+
+export const LIFE_COACH_SEED_DAYS = [
+    ...DAILY_GRATITUDE_DAYS_4_TO_30,
+    ...ANXIETY_RELIEF_JOURNEY_DAYS,
+    ...CONFIDENCE_BUILDER_DAYS,
+    ...EQ_MASTERY_DAYS,
+    ...CAREER_GROWTH_DAYS,
+    ...DAILY_MINDFULNESS_DAYS,
+    ...RELATIONSHIP_HEALING_DAYS,
+];
+
+/**
+ * Guaranteed non-throwing fallback day content in case a future program
+ * has a day without an explicit row in `program_days`.
+ */
+export function buildFallbackDayContent(program, dayNumber = 1) {
+    const seeded = LIFE_COACH_SEED_DAYS.find(
+        (d) => d.program_id === program?.id && d.day_number === dayNumber
+    );
+    if (seeded) {
+        return {
+            id: `fallback-${program.id}-${dayNumber}`,
+            ...seeded,
+        };
+    }
+
+    const title = program?.title || 'Guided Coaching';
+    const category = program?.category || 'growth';
+    return {
+        id: `fallback-${program?.id || 'program'}-${dayNumber}`,
+        program_id: program?.id,
+        day_number: dayNumber,
+        title: `Day ${dayNumber} Check-In`,
+        goal: `Build steady ${category} momentum inside ${title}`,
+        initial_prompt: `Welcome to Day ${dayNumber} of ${title}. What feels most present on your mind right now as we focus on today's step?`,
+        exercise_instructions: `Take 3 unhurried minutes to jot down one honest observation and one small 5-minute action for today.`,
+    };
+}

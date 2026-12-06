@@ -24,16 +24,19 @@ class Achievement {
   });
 
   factory Achievement.fromJson(Map<String, dynamic> json) {
+    final unlockedRaw = json['unlocked_at']?.toString();
     return Achievement(
-      id: json['id'],
-      achievementType: json['achievement_type'],
-      achievementName: json['achievement_name'],
-      description: json['description'],
-      rarity: json['rarity'],
-      icon: json['icon'],
-      points: json['points'],
-      unlockedAt: json['unlocked_at'] != null 
-          ? DateTime.parse(json['unlocked_at']) 
+      id: (json['id'] ?? json['achievement_type'] ?? '').toString(),
+      achievementType: (json['achievement_type'] ?? '').toString(),
+      achievementName: (json['achievement_name'] ?? 'Achievement').toString(),
+      description: (json['description'] ?? '').toString(),
+      rarity: (json['rarity'] ?? 'common').toString(),
+      icon: (json['icon'] ?? '🏆').toString(),
+      points: json['points'] is int
+          ? json['points'] as int
+          : int.tryParse(json['points']?.toString() ?? '') ?? 0,
+      unlockedAt: (unlockedRaw != null && unlockedRaw.isNotEmpty)
+          ? DateTime.tryParse(unlockedRaw)
           : null,
     );
   }
@@ -57,12 +60,20 @@ class Streak {
   });
 
   factory Streak.fromJson(Map<String, dynamic> json) {
+    final lastDateRaw = json['last_activity_date']?.toString();
+    final parsedDate = (lastDateRaw != null && lastDateRaw.isNotEmpty)
+        ? DateTime.tryParse(lastDateRaw)
+        : null;
     return Streak(
-      id: json['id'],
-      streakType: json['streak_type'],
-      currentStreak: json['current_streak'],
-      longestStreak: json['longest_streak'],
-      lastActivityDate: DateTime.parse(json['last_activity_date']),
+      id: (json['id'] ?? '').toString(),
+      streakType: (json['streak_type'] ?? 'daily_checkin').toString(),
+      currentStreak: json['current_streak'] is int
+          ? json['current_streak'] as int
+          : int.tryParse(json['current_streak']?.toString() ?? '') ?? 0,
+      longestStreak: json['longest_streak'] is int
+          ? json['longest_streak'] as int
+          : int.tryParse(json['longest_streak']?.toString() ?? '') ?? 0,
+      lastActivityDate: parsedDate ?? DateTime.now(),
     );
   }
 }
@@ -80,9 +91,13 @@ class UserLevel {
 
   factory UserLevel.fromJson(Map<String, dynamic> json) {
     return UserLevel(
-      currentLevel: json['current_level'],
-      levelNumber: json['level_number'],
-      experiencePoints: json['experience_points'],
+      currentLevel: (json['current_level'] ?? 'stranger').toString(),
+      levelNumber: json['level_number'] is int
+          ? json['level_number'] as int
+          : int.tryParse(json['level_number']?.toString() ?? '') ?? 1,
+      experiencePoints: json['experience_points'] is int
+          ? json['experience_points'] as int
+          : int.tryParse(json['experience_points']?.toString() ?? '') ?? 0,
     );
   }
 }

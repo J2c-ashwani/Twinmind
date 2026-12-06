@@ -38,15 +38,20 @@ class _LifeCoachScreenState extends State<LifeCoachScreen> {
   Future<void> _loadPrograms() async {
     try {
       final programs = await _apiService.getLifeCoachPrograms();
+      if (!mounted) return;
       setState(() {
         _programs = programs;
         _isLoading = false;
         _error = null;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = 'Life Coach programs are unavailable right now.';
+        _error = ApiService.formatDisplayError(
+          e,
+          'Life Coach programs are unavailable right now.',
+        );
       });
     }
   }
@@ -85,10 +90,27 @@ class _LifeCoachScreenState extends State<LifeCoachScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            _error!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, fontSize: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _isLoading = true;
+                    _error = null;
+                  });
+                  _loadPrograms();
+                },
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
           ),
         ),
       );

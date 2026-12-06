@@ -1,6 +1,7 @@
 import logger from '../config/logger.js';
 import { supabaseAdmin } from '../config/supabase.js';
 import aiService from './aiService.js';
+import { extractAiText } from '../utils/aiHelpers.js';
 
 /**
  * Motivation Card Service
@@ -71,9 +72,12 @@ ${conversationContext}
 
 Return ONLY the quote, nothing else. No quotation marks, no attribution, just the quote text.`;
 
-        const response = await aiService.generateChatResponse(prompt, [], '', 'motivation');
-        const quote = (typeof response === 'string' ? response : response?.text);
-        return quote ? quote.trim() : "Every step you take towards self-awareness shapes your journey.";
+        const response = await aiService.generateChatResponse({
+            userMessage: prompt,
+            taskType: 'default',
+        });
+        const quote = extractAiText(response);
+        return quote ? quote.replace(/^["']|["']$/g, '').trim() : "Every step you take towards self-awareness shapes your journey.";
     } catch (error) {
         logger.error('Error selecting quote:', error);
         return "Keep growing. Your journey matters."; // Fallback
@@ -267,22 +271,53 @@ export async function getCardHistory(userId, limit = 10) {
 /**
  * Mark card as shared
  */
-export async function markCardShared(cardId, platform = 'native') {
+export async function markCardShared(cardId, userId, platform = 'native') {
     try {
-        await supabaseAdmin
+        if (!cardId || typeof cardId !== 'string') {
+            const err = new Error('Invalid card ID');
+            err.statusCode = 400;
+            throw err;
+        }
+
+        const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!uuidPattern.test(cardId)) {
+            return { success: true, fallbackCard: true };
+        }
+
+        const { data: card, error: findErr } = await supabaseAdmin
+            .from('motivation_cards')
+            .select('id, user_id')
+            .eq('id', cardId)
+            .maybeSingle();
+
+        if (findErr) throw findErr;
+        if (!card) {
+            const err = new Error('Motivation card not found');
+            err.statusCode = 404;
+            throw err;
+        }
+        if (userId && card.user_id !== userId) {
+            const err = new Error('Forbidden');
+            err.statusCode = 403;
+            throw err;
+        }
+
+        const { error: updErr } = await supabaseAdmin
             .from('motivation_cards')
             .update({
                 is_shared: true,
                 shared_at: new Date().toISOString()
             })
-            .eq('id', cardId);
+            .eq('id', cardId)
+            .eq('user_id', card.user_id);
 
-        // Log the share
+        if (updErr) throw updErr;
+
         await supabaseAdmin
             .from('motivation_card_shares')
             .insert({
                 card_id: cardId,
-                platform
+                platform: String(platform || 'native').slice(0, 32)
             });
 
         return { success: true };

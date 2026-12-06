@@ -2,6 +2,7 @@ import { supabaseAdmin } from '../config/supabase.js';
 import aiService from './aiService.js';
 import pushNotificationService from './pushNotificationService.js';
 import logger from '../config/logger.js';
+import { extractAiText } from './../utils/aiHelpers.js';
 import { forEachPage } from '../utils/supabasePagination.js';
 
 /**
@@ -144,10 +145,8 @@ Output ONLY the message text. Keep it under 15 words.
                     taskType: 'reminders'
                 });
 
-                // Extract text from AI response
-                reminderMessage = typeof aiResponse === 'string'
-                    ? aiResponse
-                    : (aiResponse?.text || aiResponse?.message || 'Hope you\'re having a great day! I\'m here if you want to chat.');
+                // Extract text safely — never send provider outage fallback string as a push reminder
+                reminderMessage = extractAiText(aiResponse) || "Hope you're having a great day! I'm here if you want to chat.";
             } catch (err) {
                 logger.warn(`AI reminder fallback for ${userId}: ${err.message}`);
                 reminderMessage = "Hope you're having a great day! I'm here if you want to chat.";

@@ -10,6 +10,7 @@ import {
 } from '../services/googlePlayService.js';
 import { isEffectivePro } from '../middleware/subscriptionMiddleware.js';
 import { safeCompare, isValidPurchaseToken } from '../utils/security.js';
+import { getWebAppUrl } from '../utils/aiHelpers.js';
 
 const router = express.Router();
 const paymentProvider = process.env.PAYMENTS_PROVIDER || 'google_play';
@@ -25,7 +26,7 @@ const stripe = paymentProvider === 'stripe' && !isMockMode
                 create: async (params) => {
                     logger.info('💰 Mock Payment: Creating fake checkout session');
                     return {
-                        url: `${process.env.WEB_APP_URL || 'http://localhost:3000'}/subscription/success?session_id=mock_session_${Date.now()}&mock=true`,
+                        url: `${getWebAppUrl()}/subscription/success?session_id=mock_session_${Date.now()}&mock=true`,
                         customer: 'cus_mock_123',
                         subscription: 'sub_mock_123'
                     };
@@ -343,8 +344,8 @@ router.post('/create-checkout', authenticateUser, async (req, res) => {
                 },
             ],
             mode: 'subscription',
-            success_url: `${process.env.WEB_APP_URL}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${process.env.WEB_APP_URL}/subscription`,
+            success_url: `${getWebAppUrl()}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+            cancel_url: `${getWebAppUrl()}/subscription`,
             metadata: {
                 userId: userId,
                 planType: planType

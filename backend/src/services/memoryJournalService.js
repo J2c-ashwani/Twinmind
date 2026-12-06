@@ -203,7 +203,10 @@ export async function getMemoryTimeline(userId, options = {}) {
             .select("*")
             .eq("user_id", userId);
 
-        if (options.type) query = query.eq("memory_type", options.type);
+        if (options.type && options.type !== 'all' && options.type !== 'undefined') {
+            const normalizedType = options.type === 'funny_moment' ? 'funny' : options.type;
+            query = query.eq("memory_type", normalizedType);
+        }
         if (options.minSignificance)
             query = query.gte("emotional_significance", options.minSignificance);
         if (options.limit) query = query.limit(options.limit);
@@ -248,11 +251,17 @@ export async function getMemoryHighlights(userId, count = 5) {
 -------------------------------------------------------- */
 export async function referenceMemory(memoryId) {
     try {
+        const { data: current } = await supabaseAdmin
+            .from("shared_memories")
+            .select("referenced_count")
+            .eq("id", memoryId)
+            .maybeSingle();
+
         await supabaseAdmin
             .from("shared_memories")
             .update({
-                referenced_count: supabaseAdmin.raw("referenced_count + 1"),
-                last_referenced: new Date()
+                referenced_count: (current?.referenced_count || 0) + 1,
+                last_referenced: new Date().toISOString()
             })
             .eq("id", memoryId);
     } catch (error) {

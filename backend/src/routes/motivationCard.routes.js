@@ -91,11 +91,11 @@ router.post('/:id/share', authenticateUser, async (req, res) => {
         const { id } = req.params;
         const { platform } = req.body;
 
-        await markCardShared(id, platform);
+        await markCardShared(id, req.userId, platform);
         res.json({ success: true });
     } catch (error) {
         logger.error('Error marking card shared:', error);
-        res.status(500).json({ error: 'Failed to mark as shared' });
+        res.status(error.statusCode || 500).json({ error: error.message || 'Failed to mark as shared' });
     }
 });
 

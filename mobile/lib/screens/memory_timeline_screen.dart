@@ -61,7 +61,7 @@ class _MemoryTimelineScreenState extends State<MemoryTimelineScreen> {
                   _buildFilterChip('conversation', 'Conversation'),
                   _buildFilterChip('achievement', 'Achievement'),
                   _buildFilterChip('emotion', 'Emotion'),
-                  _buildFilterChip('funny_moment', 'Funny'),
+                  _buildFilterChip('funny', 'Funny'),
                   _buildFilterChip('breakthrough', 'Breakthrough'),
                 ],
               ),
@@ -88,9 +88,12 @@ class _MemoryTimelineScreenState extends State<MemoryTimelineScreen> {
 
                   final filteredMemories = _selectedFilter == 'all'
                       ? provider.memories
-                      : provider.memories
-                          .where((m) => m.memoryType == _selectedFilter)
-                          .toList();
+                      : provider.memories.where((m) {
+                          if (_selectedFilter == 'funny' || _selectedFilter == 'funny_moment') {
+                            return m.memoryType == 'funny' || m.memoryType == 'funny_moment';
+                          }
+                          return m.memoryType == _selectedFilter;
+                        }).toList();
 
                   if (filteredMemories.isEmpty) {
                     return Center(

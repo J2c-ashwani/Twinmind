@@ -65,14 +65,18 @@ class _GrowthCirclesScreenState extends State<GrowthCirclesScreen> {
     final name = _createController.text.trim();
     if (name.isEmpty) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       await _apiService.createCircle(name: name);
       _createController.clear();
       await _loadCircleData();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = ApiService.formatDisplayError(e, 'Failed to create circle');
         _isLoading = false;
       });
     }
@@ -82,14 +86,18 @@ class _GrowthCirclesScreenState extends State<GrowthCirclesScreen> {
     final code = _joinController.text.trim();
     if (code.isEmpty) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       await _apiService.joinCircle(code);
       _joinController.clear();
       await _loadCircleData();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = ApiService.formatDisplayError(e, 'Failed to join circle');
         _isLoading = false;
       });
     }
@@ -116,17 +124,22 @@ class _GrowthCirclesScreenState extends State<GrowthCirclesScreen> {
 
     if (confirm != true) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       await _apiService.leaveCircle(_myCircle!['id']);
+      if (!mounted) return;
       setState(() {
         _myCircle = null;
         _progress = null;
       });
       await _loadCircleData();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = ApiService.formatDisplayError(e, 'Failed to leave circle');
         _isLoading = false;
       });
     }

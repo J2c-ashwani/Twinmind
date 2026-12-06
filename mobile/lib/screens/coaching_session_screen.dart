@@ -23,6 +23,8 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
   
   bool _isLoading = true;
   bool _isSending = false;
+  bool _isCompleting = false;
+  String? _error;
   Map<String, dynamic>? _sessionData;
   final List<Map<String, String>> _messages = []; // {role: 'user'|'ai', content: '...'}
   bool _showExercise = false;
@@ -31,6 +33,13 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
   void initState() {
     super.initState();
     _loadSession();
+  }
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadSession() async {
@@ -45,12 +54,19 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
     
     _apiService.setToken(session.accessToken);
     
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
     try {
       final sessionData = await _apiService.getSession(widget.programId);
+      if (!mounted) return;
       setState(() {
         _sessionData = sessionData;
         _isLoading = false;
-        
+        _error = null;
+
         final rawHistory = sessionData['session_history'];
         if (rawHistory is List && rawHistory.isNotEmpty) {
           _messages.clear();
@@ -71,7 +87,7 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
 
         // Add initial prompt from AI if history is still empty
         if (_messages.isEmpty) {
-          final initialPrompt = sessionData['content']?['initial_prompt'] ?? 'Welcome to your coaching session!';
+          final initialPrompt = sessionData['content']?['initial_prompt']?.toString() ?? 'Welcome to your coaching session!';
           _messages.add({
             'role': 'ai',
             'content': initialPrompt,
@@ -81,19 +97,21 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
       _scrollToBottom();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load session: $e')),
-      );
+      final message = ApiService.formatDisplayError(e, 'Unable to load this coaching session right now.');
+      setState(() {
+        _isLoading = false;
+        _error = message;
+      });
     }
   }
 
   Future<void> _sendMessage() async {
-    if (_messageController.text.trim().isEmpty) return;
+    if (_isSending || _messageController.text.trim().isEmpty) return;
 
     final userMsg = _messageController.text.trim();
+    final optimisticMsg = {'role': 'user', 'content': userMsg};
     setState(() {
-      _messages.add({'role': 'user', 'content': userMsg});
+      _messages.add(optimisticMsg);
       _messageController.clear();
       _isSending = true;
     });
@@ -106,23 +124,41 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
         throw Exception('Not authenticated');
       }
       _apiService.setToken(session.accessToken);
-      
+
       final response = await _apiService.sendSessionMessage(
         widget.programId,
         userMsg,
         _messages,
       );
 
+      final reply = response['response']?.toString().trim();
+      if (reply == null || reply.isEmpty) {
+        throw Exception('Empty response received from Life Coach.');
+      }
+
+      if (!mounted) return;
       setState(() {
-        _messages.add({'role': 'ai', 'content': response['response']});
+        _messages.add({'role': 'ai', 'content': reply});
         _isSending = false;
       });
       _scrollToBottom();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isSending = false);
+      setState(() {
+        _isSending = false;
+        _messages.remove(optimisticMsg);
+        if (_messageController.text.trim().isEmpty) {
+          _messageController.text = userMsg;
+          _messageController.selection = TextSelection.fromPosition(
+            TextPosition(offset: _messageController.text.length),
+          );
+        }
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to send message: $e')),
+        SnackBar(
+          content: Text(ApiService.formatDisplayError(e, 'Failed to send message')),
+          backgroundColor: Colors.redAccent,
+        ),
       );
     }
   }
@@ -140,12 +176,14 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
   }
 
   Future<void> _completeSession() async {
-    // Show dialog to enter notes
+    if (_isCompleting) return;
     final notesController = TextEditingController();
-    
-    await showDialog(
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    final notes = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         title: const Text('Complete Session'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -164,30 +202,38 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogCtx),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              try {
-                await _apiService.completeSession(widget.programId, notesController.text);
-                if (!mounted) return;
-                Navigator.pop(context); // Go back to program list
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Session completed! 🎉')),
-                );
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Error: $e')),
-                );
-              }
-            },
+            onPressed: () => Navigator.pop(dialogCtx, notesController.text.trim()),
             child: const Text('Complete'),
           ),
         ],
       ),
     );
+
+    notesController.dispose();
+    if (notes == null) return;
+
+    setState(() => _isCompleting = true);
+    try {
+      final result = await _apiService.completeSession(widget.programId, notes);
+      if (!mounted) return;
+      final xp = result['xpAwarded'] is int ? result['xpAwarded'] as int : 0;
+      final message = xp > 0 ? 'Session completed! +$xp XP 🎉' : 'Session completed! 🎉';
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isCompleting = false);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(ApiService.formatDisplayError(e, 'Failed to complete session')),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
   }
 
   @override
@@ -198,8 +244,52 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
       );
     }
 
-    final dayContent = _sessionData?['content'];
-    final progress = _sessionData?['progress'];
+    final dayContent = _sessionData?['content'] as Map<String, dynamic>?;
+    final progress = _sessionData?['progress'] as Map<String, dynamic>?;
+
+    if (_error != null || dayContent == null || progress == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.programTitle)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+                const SizedBox(height: 16),
+                Text(
+                  _error ?? 'Session content is unavailable right now.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _loadSession,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                    const SizedBox(width: 12),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Back'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final currentDay = progress['current_day']?.toString() ?? '1';
+    final dayTitle = dayContent['title']?.toString() ?? 'Session';
+    final dayGoal = dayContent['goal']?.toString() ?? '';
+    final exerciseInstructions = dayContent['exercise_instructions']?.toString() ?? '';
 
     return Scaffold(
       appBar: AppBar(
@@ -208,7 +298,7 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
           children: [
             Text(widget.programTitle, style: const TextStyle(fontSize: 16)),
             Text(
-              'Day ${progress['current_day']}: ${dayContent['title']}',
+              'Day $currentDay: $dayTitle',
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
             ),
           ],
@@ -221,8 +311,14 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.check_circle_outline),
-            onPressed: _completeSession,
+            icon: _isCompleting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.check_circle_outline),
+            onPressed: _isCompleting ? null : _completeSession,
           ),
         ],
       ),
@@ -238,14 +334,14 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Goal: ${dayContent['goal']}',
+                    'Goal: $dayGoal',
                     style: const TextStyle(fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
             ),
           ),
-          
+
           // Exercise Panel (Collapsible)
           if (_showExercise)
             Container(
@@ -259,7 +355,7 @@ class _CoachingSessionScreenState extends State<CoachingSessionScreen> {
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 8),
-                  Text(dayContent['exercise_instructions']),
+                  Text(exerciseInstructions),
                 ],
               ),
             ),
