@@ -23,6 +23,7 @@ import 'screens/memory_detail_screen.dart';
 import 'screens/main_screen.dart';
 import 'screens/daily_challenges_screen.dart';
 import 'screens/growth_story_screen.dart';
+import 'screens/growth_circles_screen.dart';
 import 'screens/twin_match_screen.dart';
 import 'screens/referral_screen.dart';
 import 'services/auth_service.dart';
@@ -232,6 +233,7 @@ class TwinGenieApp extends StatelessWidget {
               '/terms': (context) => const TermsScreen(),
               '/insights': (context) => const InsightsScreen(),
               '/growth-story': (context) => const GrowthStoryScreen(),
+              '/growth-circles': (context) => const GrowthCirclesScreen(),
               '/twin-match': (context) => const TwinMatchScreen(),
               '/referral': (context) => const ReferralScreen(),
             },

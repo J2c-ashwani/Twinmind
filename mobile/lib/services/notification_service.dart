@@ -175,10 +175,48 @@ class NotificationService {
     _handleNotificationNavigation(message.data);
   }
 
+  static const Set<String> _allowedRoutes = {
+    '/chat',
+    '/life-coach',
+    '/daily-challenges',
+    '/achievements',
+    '/insights',
+    '/growth-story',
+    '/growth-circles',
+    '/memory-timeline',
+    '/profile',
+    '/notifications',
+  };
+
   String _resolveRoute(Map<String, dynamic> data) {
+    final explicitRoute = data['route']?.toString();
+    if (explicitRoute != null && _allowedRoutes.contains(explicitRoute)) {
+      return explicitRoute;
+    }
     final action = data['action']?.toString();
+    switch (action) {
+      case 'chat':
+        return '/chat';
+      case 'life_coach':
+      case 'coaching':
+        return '/life-coach';
+      case 'daily_challenges':
+      case 'challenges':
+        return '/daily-challenges';
+      case 'growth_story':
+      case 'mood_checkin':
+        return '/growth-story';
+      case 'insights':
+        return '/insights';
+      case 'growth_circles':
+        return '/growth-circles';
+      case 'achievements':
+        return '/achievements';
+      case 'motivation_card':
+      case 'profile':
+        return '/profile';
+    }
     final type = data['type']?.toString();
-    if (action == 'chat') return '/chat';
     switch (type) {
       case 'proactive_message':
       case 'smart_reminder':
@@ -190,10 +228,18 @@ class NotificationService {
         return '/achievements';
       case 'daily_challenge':
         return '/daily-challenges';
+      case 'mood_checkin':
+        return '/growth-story';
+      case 'life_coach_recommendation':
       case 'coaching_session':
+      case 'coach':
         return '/life-coach';
       case 'weekly_insight':
         return '/insights';
+      case 'growth_circle':
+        return '/growth-circles';
+      case 'motivation_card':
+        return '/profile';
       default:
         return '/notifications';
     }

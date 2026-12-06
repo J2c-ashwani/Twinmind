@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { apiClient } from '@/lib/api/client';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, Check, Trash2, Lightbulb, Trophy, User } from 'lucide-react';
+import { Bell, Check, Lightbulb, Trophy, User, Sparkles, Flame, Users, ArrowRight } from 'lucide-react';
 import SubpageHeader from '@/components/Navigation/SubpageHeader';
 
 function timeAgo(dateString: string) {
@@ -23,6 +24,7 @@ function timeAgo(dateString: string) {
 }
 
 export default function NotificationsPage() {
+    const router = useRouter();
     const [notifications, setNotifications] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -60,9 +62,32 @@ export default function NotificationsPage() {
         switch (type) {
             case 'smart_reminder': return <Lightbulb className="w-6 h-6 text-yellow-500" />;
             case 'achievement': return <Trophy className="w-6 h-6 text-orange-500" />;
+            case 'life_coach_recommendation':
+            case 'coaching_session':
             case 'coach': return <User className="w-6 h-6 text-purple-500" />;
+            case 'daily_challenge':
+            case 'mood_checkin': return <Flame className="w-6 h-6 text-emerald-500" />;
+            case 'weekly_insight':
+            case 'motivation_card': return <Sparkles className="w-6 h-6 text-pink-500" />;
+            case 'growth_circle': return <Users className="w-6 h-6 text-indigo-500" />;
             default: return <Bell className="w-6 h-6 text-blue-500" />;
         }
+    };
+
+    const resolveTargetHref = (notification: any): string => {
+        const data = notification?.data || {};
+        const type = notification?.type || '';
+        const action = data?.action || '';
+        if (action === 'life_coach' || type === 'life_coach_recommendation' || type === 'coaching_session' || type === 'coach') {
+            return '/life-coach';
+        }
+        if (action === 'daily_challenges' || type === 'daily_challenge') return '/challenges';
+        if (action === 'growth_story' || type === 'mood_checkin') return '/growth-story';
+        if (action === 'insights' || type === 'weekly_insight') return '/insights';
+        if (action === 'growth_circles' || type === 'growth_circle') return '/growth-circles';
+        if (type === 'achievement') return '/achievements';
+        if (action === 'profile' || type === 'motivation_card') return '/profile';
+        return '/chat';
     };
 
     if (loading) {
@@ -121,6 +146,16 @@ export default function NotificationsPage() {
                                             }`}>
                                             {notification.body}
                                         </p>
+                                        <button
+                                            onClick={() => {
+                                                if (!notification.is_read) markAsRead(notification.id);
+                                                router.push(resolveTargetHref(notification));
+                                            }}
+                                            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-purple-600 hover:text-purple-700"
+                                        >
+                                            <span>Open</span>
+                                            <ArrowRight className="w-3.5 h-3.5" />
+                                        </button>
                                     </div>
                                     {!notification.is_read && (
                                         <button

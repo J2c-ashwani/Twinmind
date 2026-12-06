@@ -21,6 +21,16 @@ import {
     buildFallbackDayContent,
 } from '../src/db/life_coach_days_seed.js';
 import { analyzeMoodPatterns } from '../src/services/growthStoryService.js';
+import {
+    evaluateProactiveTriggers,
+    MAX_MISSED_YOU_HOURS,
+    MAX_CONSECUTIVE_UNANSWERED_PROACTIVE,
+} from '../src/services/proactiveMessageService.js';
+import {
+    detectNeededLifeCoachProgram,
+    pickFeatureNotification,
+} from '../src/services/featureRecommendationService.js';
+import { sanitizeMotivationQuote } from '../src/services/motivationCardService.js';
 
 test('extractAiText rejects engine failure payloads even when text is populated', () => {
     const engineOutagePayload = {
@@ -138,4 +148,79 @@ test('non-chat services and routes do not use localhost fallbacks or supabaseAdm
     assert.equal(read('src/routes/subscription.routes.js').includes('`${process.env.WEB_APP_URL}/subscription'), false);
     assert.ok(read('src/routes/motivationCard.routes.js').includes('markCardShared(id, req.userId'));
     assert.ok(read('src/services/whisperService.js').includes('withTimeout('));
+    assert.ok(read('src/services/chatEngine.js').includes('vulnerability'));
+    assert.ok(read('src/routes/chat.routes.js').includes('updateStreak'));
+    assert.ok(read('src/routes/chat.routes.js').includes('maybeNotifyLifeCoachNeedFromChat'));
+});
+
+test('evaluateProactiveTriggers stops spamming dormant >14d users and >=2 unresponded streaks', () => {
+    const now = new Date('2026-12-06T12:00:00Z');
+    const twoDaysAgo = new Date(now.getTime() - 50 * 60 * 60 * 1000).toISOString();
+    const yearAgo = new Date(now.getTime() - (MAX_MISSED_YOU_HOURS + 500) * 60 * 60 * 1000).toISOString();
+
+    const activeTrigger = evaluateProactiveTriggers({ now, lastActivityAt: twoDaysAgo });
+    assert.equal(activeTrigger.length, 1);
+    assert.equal(activeTrigger[0].type, 'missed_you');
+
+    const dormantTrigger = evaluateProactiveTriggers({ now, lastActivityAt: yearAgo });
+    assert.deepEqual(dormantTrigger, []);
+
+    const stoppedUnanswered = evaluateProactiveTriggers({
+        now,
+        lastActivityAt: twoDaysAgo,
+        unansweredProactiveCount: MAX_CONSECUTIVE_UNANSWERED_PROACTIVE,
+    });
+    assert.deepEqual(stoppedUnanswered, []);
+});
+
+test('featureRecommendationService detects Life Coach need from chat and rotates non-chat notifications', () => {
+    const sleepRec = detectNeededLifeCoachProgram(
+        ['my sleep cycle is messed up and I feel anxious all day'],
+        { startedProgramIds: [], isPro: false }
+    );
+    assert.equal(sleepRec.type, 'life_coach_recommendation');
+    assert.equal(sleepRec.data.action, 'life_coach');
+    assert.equal(sleepRec.data.route, '/life-coach');
+    assert.equal(sleepRec.program.title, '7-Day Anxiety Reset');
+
+    // Never push Pro-locked program to free user when Pro-only topic hits alone
+    const relPro = detectNeededLifeCoachProgram(
+        ['my partner and I had a painful relationship breakup and betrayal'],
+        { startedProgramIds: [], isPro: true }
+    );
+    assert.equal(relPro.program.title, 'Relationship Healing');
+
+    const skippedStarted = detectNeededLifeCoachProgram(
+        ['i feel anxious and worried all night'],
+        {
+            startedProgramIds: [
+                'f55d1ab0-9734-4678-adca-c2958b9be674',
+                'af98527d-2e85-41d9-88da-e56ca81b8d63',
+            ],
+            isPro: false,
+        }
+    );
+    assert.equal(skippedStarted, null);
+
+    const discovery = pickFeatureNotification({
+        recentMessages: ['just saying hi again'],
+        startedProgramIds: ['f55d1ab0-9734-4678-adca-c2958b9be674'],
+        recentNotifTypes: ['smart_reminder'],
+        hasLoggedMoodRecently: false,
+        hasCompletedChallengeRecently: false,
+        messageCount: 5,
+    });
+    assert.equal(discovery.type, 'daily_challenge');
+    assert.equal(discovery.data.route, '/daily-challenges');
+});
+
+test('sanitizeMotivationQuote strips markdown bold/italic and quote wrappers', () => {
+    assert.equal(
+        sanitizeMotivationQuote('**"You’re not failing—you’re learning what matters most."**'),
+        'You’re not failing—you’re learning what matters most.'
+    );
+    assert.equal(
+        sanitizeMotivationQuote('*"Every small step counts."*'),
+        'Every small step counts.'
+    );
 });

@@ -3,7 +3,8 @@ import { authenticateUser } from '../middleware/authMiddleware.js';
 import { checkSubscription, checkUsageLimits, releaseDailyQuota } from '../middleware/subscriptionMiddleware.js';
 import { resolveConversationForUser } from '../services/conversationAccess.js';
 import { generateChatResponse, generateStreamingChatResponse, getChatHistory, clearChatHistory } from '../services/chatEngine.js';
-import { checkAndAwardAchievements } from '../services/gamificationService.js';
+import { checkAndAwardAchievements, updateStreak, addExperiencePoints } from '../services/gamificationService.js';
+import { maybeNotifyLifeCoachNeedFromChat } from '../services/featureRecommendationService.js';
 import { supabaseAdmin } from '../config/supabase.js';
 import {
     getUserEngagementState,
@@ -175,8 +176,16 @@ async function persistAndScheduleChatTurn({
                     aiMessage
                 ).catch((e) => logger.warn('updateEmotionalMetrics bg error:', e.message)),
 
-                checkAndAwardAchievements(userId)
-                    .catch((e) => logger.warn('checkAndAwardAchievements bg error:', e.message)),
+                (async () => {
+                    const streakRes = await updateStreak(userId, 'daily_checkin');
+                    if (streakRes?.creditedToday) {
+                        await addExperiencePoints(userId, 10);
+                    }
+                    await checkAndAwardAchievements(userId);
+                })().catch((e) => logger.warn('gamification chat bg error:', e.message)),
+
+                maybeNotifyLifeCoachNeedFromChat(userId, userMessage)
+                    .catch((e) => logger.warn('Life Coach recommendation bg error:', e.message)),
 
                 (async () => {
                     const { count: totalUserMessages } = await supabaseAdmin

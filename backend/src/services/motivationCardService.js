@@ -57,6 +57,16 @@ async function extractWeeklyInsights(userId, weekStart, weekEnd) {
 /**
  * Use AI to select the most motivational quote
  */
+export function sanitizeMotivationQuote(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw
+        .trim()
+        .replace(/^[*_]+|[*_]+$/g, '')
+        .replace(/^["'“”]+|["'“”]+$/g, '')
+        .replace(/^[*_]+|[*_]+$/g, '')
+        .trim();
+}
+
 async function selectMotivationalQuote(conversationContext) {
     try {
         const prompt = `Based on the following conversation between a user and their AI companion, extract ONE powerful, motivational quote that the AI said. 
@@ -70,14 +80,14 @@ The quote should be:
 Conversation:
 ${conversationContext}
 
-Return ONLY the quote, nothing else. No quotation marks, no attribution, just the quote text.`;
+Return ONLY the plain quote text, nothing else. No markdown formatting, no asterisks, no quotation marks, no attribution.`;
 
         const response = await aiService.generateChatResponse({
             userMessage: prompt,
             taskType: 'default',
         });
-        const quote = extractAiText(response);
-        return quote ? quote.replace(/^["']|["']$/g, '').trim() : "Every step you take towards self-awareness shapes your journey.";
+        const quote = sanitizeMotivationQuote(extractAiText(response));
+        return quote || "Every step you take towards self-awareness shapes your journey.";
     } catch (error) {
         logger.error('Error selecting quote:', error);
         return "Keep growing. Your journey matters."; // Fallback

@@ -3,6 +3,9 @@ import { supabaseAdmin } from '../config/supabase.js';
 import pushNotificationService from './pushNotificationService.js';
 import { forEachPage } from '../utils/supabasePagination.js';
 
+export const MAX_MISSED_YOU_HOURS = 14 * 24; // 14 days max re-engagement window
+export const MAX_CONSECUTIVE_UNANSWERED_PROACTIVE = 2;
+
 /**
  * Proactive Message Service
  * Handles intelligent, context-aware proactive messaging from AI to users
@@ -57,6 +60,7 @@ export function evaluateProactiveTriggers({
     lastActivityAt = null,
     contexts = [],
     streak = null,
+    unansweredProactiveCount = 0,
 } = {}) {
     const triggers = [];
     const currentNow = now instanceof Date ? now : new Date(now);
@@ -66,13 +70,17 @@ export function evaluateProactiveTriggers({
         return triggers;
     }
 
+    if (unansweredProactiveCount >= MAX_CONSECUTIVE_UNANSWERED_PROACTIVE) {
+        return triggers;
+    }
+
     const hoursSinceActivity = Math.max(
         0,
         (currentNow.getTime() - new Date(effectiveLastActivity).getTime()) / (1000 * 60 * 60)
     );
 
     if (!pattern) {
-        if (hoursSinceActivity >= 48) {
+        if (hoursSinceActivity >= 48 && hoursSinceActivity <= MAX_MISSED_YOU_HOURS) {
             triggers.push({
                 type: 'missed_you',
                 condition: { hours_since_activity: Math.round(hoursSinceActivity) },
@@ -82,8 +90,8 @@ export function evaluateProactiveTriggers({
         return triggers;
     }
 
-    // Trigger: Missed you (no activity for 24+ hours)
-    if (hoursSinceActivity >= 24) {
+    // Trigger: Missed you (only within 24h..14d inactivity window — never spam year-old dormant accounts)
+    if (hoursSinceActivity >= 24 && hoursSinceActivity <= MAX_MISSED_YOU_HOURS) {
         triggers.push({
             type: 'missed_you',
             condition: { hours_since_activity: Math.round(hoursSinceActivity) },
@@ -187,14 +195,24 @@ async function detectProactiveTriggers(userId, now = new Date()) {
                 .maybeSingle(),
         ]);
 
-        let lastActivityAt = patternRes.data?.last_activity || latestChatRes.data?.created_at || null;
+        const lastActivityAt = patternRes.data?.last_activity || latestChatRes.data?.created_at || null;
         if (!lastActivityAt) {
-            const { data: userRow } = await supabaseAdmin
-                .from('users')
-                .select('created_at')
-                .eq('id', userId)
-                .maybeSingle();
-            lastActivityAt = userRow?.created_at || null;
+            return [];
+        }
+
+        // Count consecutive unresponded proactive messages since last user activity
+        const { data: recentProactive } = await supabaseAdmin
+            .from('proactive_messages')
+            .select('user_responded, created_at')
+            .eq('user_id', userId)
+            .gte('created_at', new Date(lastActivityAt).toISOString())
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+        let unansweredProactiveCount = 0;
+        for (const row of recentProactive || []) {
+            if (row.user_responded) break;
+            unansweredProactiveCount += 1;
         }
 
         return evaluateProactiveTriggers({
@@ -203,6 +221,7 @@ async function detectProactiveTriggers(userId, now = new Date()) {
             lastActivityAt,
             contexts: contextsRes.data || [],
             streak: streakRes.data || null,
+            unansweredProactiveCount,
         });
     } catch (error) {
         logger.error('Error detecting proactive triggers:', error);
@@ -230,25 +249,36 @@ function generateProactiveMessage(trigger, userContext = {}) {
 }
 
 /**
- * Check per-user cooldown to avoid repeated proactive spam
+ * Check per-user cooldown across proactive messages and all notifications
+ * to avoid repeated notification/proactive spam.
  */
 async function isUserInProactiveCooldown(userId, triggerType) {
-    const cooldownHours = triggerType === 'missed_you' ? 48 : 24;
+    const cooldownHours = triggerType === 'missed_you' ? 72 : 24;
     const cutoffIso = new Date(Date.now() - cooldownHours * 60 * 60 * 1000).toISOString();
+    const dailyCutoffIso = new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString();
 
-    const { data, error } = await supabaseAdmin
-        .from('proactive_messages')
-        .select('id')
-        .eq('user_id', userId)
-        .gte('created_at', cutoffIso)
-        .limit(1);
+    const [pmRes, notifRes] = await Promise.all([
+        supabaseAdmin
+            .from('proactive_messages')
+            .select('id')
+            .eq('user_id', userId)
+            .gte('created_at', cutoffIso)
+            .limit(1),
+        supabaseAdmin
+            .from('notifications')
+            .select('id')
+            .eq('user_id', userId)
+            .gte('created_at', dailyCutoffIso)
+            .limit(1),
+    ]);
 
-    if (error) {
-        logger.warn(`Proactive cooldown check warning for ${userId}: ${error.message}`);
+    if (pmRes.error || notifRes.error) {
+        logger.warn(`Proactive cooldown check warning for ${userId}: ${pmRes.error?.message || notifRes.error?.message}`);
         return true; // Fail safe: do not spam on DB errors
     }
 
-    return Array.isArray(data) && data.length > 0;
+    return (Array.isArray(pmRes.data) && pmRes.data.length > 0) ||
+        (Array.isArray(notifRes.data) && notifRes.data.length > 0);
 }
 
 /**
@@ -327,12 +357,15 @@ async function scheduleProactiveMessage(userId, trigger) {
  */
 async function getPendingProactiveMessages(userId) {
     try {
+        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
         const { data, error } = await supabaseAdmin
             .from('proactive_messages')
             .select('*')
             .eq('user_id', userId)
             .is('sent_at', null)
-            .order('scheduled_for', { ascending: true });
+            .gte('created_at', sevenDaysAgo)
+            .order('scheduled_for', { ascending: false })
+            .limit(3);
 
         if (error) throw error;
         return data || [];
@@ -392,25 +425,36 @@ async function recordUserResponse(messageId, responseTime) {
 
 /**
  * Run proactive message check (called by cron job)
+ * Only evaluates reachable/recently active users so dormant accounts never accumulate dead spam.
  */
 async function runProactiveMessageCheck() {
     try {
-        // Paginate candidate users so >1,000 users are never silently truncated
-        const allUserIds = new Set();
+        const activeCutoffIso = new Date(Date.now() - MAX_MISSED_YOU_HOURS * 60 * 60 * 1000).toISOString();
+        const targetUserIds = new Set();
+
         await Promise.all([
             forEachPage(
-                () => supabaseAdmin.from('users').select('id').order('id', { ascending: true }),
-                (rows) => rows.forEach((u) => u.id && allUserIds.add(u.id))
+                () => supabaseAdmin
+                    .from('push_device_tokens')
+                    .select('user_id')
+                    .eq('enabled', true)
+                    .order('user_id', { ascending: true }),
+                (rows) => rows.forEach((t) => t.user_id && targetUserIds.add(t.user_id))
             ),
             forEachPage(
-                () => supabaseAdmin.from('push_device_tokens').select('user_id').eq('enabled', true).order('user_id', { ascending: true }),
-                (rows) => rows.forEach((t) => t.user_id && allUserIds.add(t.user_id))
+                () => supabaseAdmin
+                    .from('chat_history')
+                    .select('user_id')
+                    .eq('sender', 'user')
+                    .gte('created_at', activeCutoffIso)
+                    .order('created_at', { ascending: false }),
+                (rows) => rows.forEach((c) => c.user_id && targetUserIds.add(c.user_id))
             ),
         ]);
 
-        if (allUserIds.size === 0) return;
+        if (targetUserIds.size === 0) return;
 
-        for (const userId of allUserIds) {
+        for (const userId of targetUserIds) {
             const triggers = await detectProactiveTriggers(userId);
 
             // Schedule highest priority trigger if not in cooldown
@@ -427,7 +471,7 @@ async function runProactiveMessageCheck() {
             }
         }
 
-        logger.info(`Proactive message check completed for ${allUserIds.size} users`);
+        logger.info(`Proactive message check completed for ${targetUserIds.size} reachable/active users`);
 
     } catch (error) {
         logger.error('Error in proactive message check:', error);

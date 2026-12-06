@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import 'program_detail_screen.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 class NotificationsScreen extends StatefulWidget {
@@ -191,11 +192,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               if (!isRead) {
                                 _markAsRead(notification['id'], index);
                               }
-                              // Handle deep links if any
-                              if (notification['data'] != null && 
-                                  notification['data']['action'] == 'chat') {
-                                Navigator.pop(context); // Go back to chat
-                              }
+                              _openNotificationTarget(notification);
                             },
                           ),
                         ),
@@ -206,12 +203,88 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  void _openNotificationTarget(dynamic notification) {
+    final data = notification is Map ? notification['data'] : null;
+    final type = notification is Map ? notification['type']?.toString() : null;
+    final dataMap = data is Map ? data : const {};
+
+    final programId = dataMap['programId']?.toString();
+    final programTitle = dataMap['programTitle']?.toString();
+    if (programId != null && programId.isNotEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ProgramDetailScreen(
+            programId: programId,
+            title: (programTitle != null && programTitle.isNotEmpty)
+                ? programTitle
+                : 'Life Coach Program',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final action = dataMap['action']?.toString();
+    final route = dataMap['route']?.toString();
+
+    const allowedRoutes = {
+      '/life-coach',
+      '/daily-challenges',
+      '/achievements',
+      '/insights',
+      '/growth-story',
+      '/growth-circles',
+      '/profile',
+      '/chat',
+    };
+
+    if (route != null && allowedRoutes.contains(route)) {
+      if (route == '/chat') {
+        Navigator.pushNamed(context, '/chat');
+      } else {
+        Navigator.pushNamed(context, route);
+      }
+      return;
+    }
+
+    if (action == 'life_coach' || type == 'life_coach_recommendation' || type == 'coaching_session' || type == 'coach') {
+      Navigator.pushNamed(context, '/life-coach');
+    } else if (action == 'daily_challenges' || type == 'daily_challenge') {
+      Navigator.pushNamed(context, '/daily-challenges');
+    } else if (action == 'growth_story' || type == 'mood_checkin') {
+      Navigator.pushNamed(context, '/growth-story');
+    } else if (action == 'insights' || type == 'weekly_insight') {
+      Navigator.pushNamed(context, '/insights');
+    } else if (action == 'growth_circles' || type == 'growth_circle') {
+      Navigator.pushNamed(context, '/growth-circles');
+    } else if (type == 'achievement') {
+      Navigator.pushNamed(context, '/achievements');
+    } else if (action == 'profile' || type == 'motivation_card') {
+      Navigator.pushNamed(context, '/profile');
+    } else if (action == 'chat' || type == 'proactive_message' || type == 'smart_reminder' || type == 'twin_ready_reminder') {
+      Navigator.pop(context);
+    }
+  }
+
   IconData _getIconForType(String? type) {
     switch (type) {
       case 'smart_reminder':
         return Icons.lightbulb_outline;
+      case 'life_coach_recommendation':
+      case 'coaching_session':
       case 'coach':
         return Icons.self_improvement;
+      case 'daily_challenge':
+        return Icons.flag_outlined;
+      case 'mood_checkin':
+        return Icons.mood_outlined;
+      case 'weekly_insight':
+        return Icons.insights_outlined;
+      case 'motivation_card':
+        return Icons.auto_awesome;
+      case 'growth_circle':
+        return Icons.groups_outlined;
       case 'achievement':
         return Icons.emoji_events_outlined;
       default:

@@ -47,16 +47,23 @@ export const MEMORY_TYPES = {
 };
 
 /* --------------------------------------------------------
-   UTILITY — Prevent duplicate memories
+   UTILITY — Prevent duplicate memories within recent 24h
 -------------------------------------------------------- */
-async function memoryExists(userId, title) {
-    const { data } = await supabaseAdmin
+async function memoryExists(userId, title, memoryType = null) {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    let query = supabaseAdmin
         .from("shared_memories")
         .select("id")
         .eq("user_id", userId)
-        .ilike("title", title)
-        .limit(1);
+        .gte("created_at", twentyFourHoursAgo);
 
+    if (memoryType) {
+        query = query.eq("memory_type", memoryType);
+    } else {
+        query = query.ilike("title", title);
+    }
+
+    const { data } = await query.limit(1);
     return data?.length > 0;
 }
 
@@ -65,9 +72,9 @@ async function memoryExists(userId, title) {
 -------------------------------------------------------- */
 export async function createMemory(userId, mem) {
     try {
-        // Prevent duplicates
-        if (await memoryExists(userId, mem.title)) {
-            logger.info(`⚠️ Memory already exists for user ${userId}: ${mem.title}`);
+        // Prevent flooding identical memory types within 24 hours
+        if (await memoryExists(userId, mem.title, mem.type)) {
+            logger.info(`⚠️ Recent ${mem.type} memory already recorded for user ${userId}`);
             return null;
         }
 
@@ -108,19 +115,33 @@ export async function detectAndCreateMemory(
     conversationId,
     messageId,
     messageText,
-    emotional
+    emotional = {}
 ) {
     try {
-        const text = messageText.toLowerCase();
+        const rawText = String(messageText || "").trim();
+        if (rawText.length < 10) return null;
+        const text = rawText.toLowerCase();
+        const vulnerability = Number(emotional?.vulnerability || 0);
 
         /* -------------------------------
            1. Emotion / Vulnerability
         -------------------------------- */
-        if (emotional.vulnerability >= 70) {
+        const hasVulnWords =
+            text.includes("overwhelmed") ||
+            text.includes("anxious") ||
+            text.includes("scared") ||
+            text.includes("betrayed") ||
+            text.includes("cheated") ||
+            text.includes("depressed") ||
+            text.includes("heartbroken") ||
+            text.includes("lonely") ||
+            text.includes("crying");
+
+        if (vulnerability >= 65 || (hasVulnWords && rawText.length >= 20)) {
             return await createMemory(userId, {
                 type: "emotion",
                 title: "A Moment of Vulnerability",
-                description: `You opened up deeply: "${messageText.slice(0, 120)}..."`,
+                description: `You opened up deeply: "${rawText.slice(0, 140)}${rawText.length > 140 ? '...' : ''}"`,
                 conversationId,
                 messageId,
                 significance: 8,
@@ -135,12 +156,16 @@ export async function detectAndCreateMemory(
             text.includes("achieved") ||
             text.includes("accomplished") ||
             text.includes("finally did") ||
-            text.includes("completed")
+            text.includes("completed") ||
+            text.includes("got the job") ||
+            text.includes("promoted") ||
+            text.includes("proud of myself") ||
+            text.includes("passed my")
         ) {
             return await createMemory(userId, {
                 type: "achievement",
                 title: "Achievement Unlocked",
-                description: messageText.slice(0, 200),
+                description: rawText.slice(0, 200),
                 conversationId,
                 messageId,
                 significance: 8,
@@ -155,12 +180,14 @@ export async function detectAndCreateMemory(
             text.includes("realized") ||
             text.includes("makes sense now") ||
             text.includes("i understand") ||
-            text.includes("i see it clearly")
+            text.includes("i see it clearly") ||
+            text.includes("clicked for me") ||
+            text.includes("lesson learned")
         ) {
             return await createMemory(userId, {
                 type: "breakthrough",
                 title: "Breakthrough Moment",
-                description: messageText.slice(0, 200),
+                description: rawText.slice(0, 200),
                 conversationId,
                 messageId,
                 significance: 9,
@@ -173,14 +200,16 @@ export async function detectAndCreateMemory(
         -------------------------------- */
         if (
             text.includes("😂") ||
-            text.includes("lol") ||
-            text.includes("lmao") ||
+            text.includes("🤣") ||
+            /\blol\b/i.test(text) ||
+            /\blmao\b/i.test(text) ||
+            /\bhaha+\b/i.test(text) ||
             text.includes("dead 💀")
         ) {
             return await createMemory(userId, {
                 type: "funny",
                 title: "Funny Moment",
-                description: messageText.slice(0, 200),
+                description: rawText.slice(0, 200),
                 conversationId,
                 messageId,
                 significance: 5,

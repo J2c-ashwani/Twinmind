@@ -112,7 +112,7 @@ export async function updateStreak(userId, streakType) {
             .select('*')
             .eq('user_id', userId)
             .eq('streak_type', streakType)
-            .single();
+            .maybeSingle();
 
         if (!existing) {
             // Create new streak
@@ -127,19 +127,21 @@ export async function updateStreak(userId, streakType) {
                     streak_started_at: today,
                     total_completions: 1
                 });
-            return { current: 1, longest: 1, isNew: true };
+            return { current: 1, longest: 1, isNew: true, creditedToday: true };
         }
 
-        const lastDate = new Date(existing.last_activity_date);
+        const lastDate = existing.last_activity_date ? new Date(existing.last_activity_date) : null;
         const todayDate = new Date(today);
-        const daysDiff = Math.floor((todayDate - lastDate) / (1000 * 60 * 60 * 24));
+        const daysDiff = lastDate && !Number.isNaN(lastDate.getTime())
+            ? Math.floor((todayDate - lastDate) / (1000 * 60 * 60 * 24))
+            : 999;
 
-        let newStreak = existing.current_streak;
-        let newLongest = existing.longest_streak;
+        let newStreak = existing.current_streak || 0;
+        let newLongest = existing.longest_streak || 0;
 
         if (daysDiff === 0) {
             // Same day, no change
-            return { current: newStreak, longest: newLongest, isNew: false };
+            return { current: newStreak, longest: newLongest, isNew: false, creditedToday: false };
         } else if (daysDiff === 1) {
             // Consecutive day, increment
             newStreak += 1;
@@ -176,7 +178,8 @@ export async function updateStreak(userId, streakType) {
                     longest: newLongest,
                     isNew: false,
                     freezeUsed: true,
-                    broken: false
+                    broken: false,
+                    creditedToday: true
                 };
             } else {
                 // No freeze available, streak breaks
@@ -198,7 +201,8 @@ export async function updateStreak(userId, streakType) {
             current: newStreak,
             longest: newLongest,
             isNew: false,
-            broken: daysDiff > 1
+            broken: daysDiff > 1,
+            creditedToday: true
         };
 
     } catch (error) {

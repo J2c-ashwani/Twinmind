@@ -157,6 +157,24 @@ export function generateHookedGreeting({ userName, hoursSinceLastMessage, mode =
 
 
 
+function estimateEmotionalSignals(message = "") {
+    const emotion = detectEmotion(message);
+    const s = String(message || "").toLowerCase();
+    const highVulnSignals = [
+        "scared", "afraid", "terrified", "ptsd", "trauma", "betrayed", "cheated",
+        "broken", "hopeless", "worthless", "alone", "lonely", "anxious", "anxiety",
+        "panic", "overwhelmed", "depressed", "crying", "cry", "exhausted", "cant sleep",
+        "can't sleep", "sleep cycle", "insomnia", "hurt", "heartbroken", "grief"
+    ];
+    let hits = 0;
+    for (const kw of highVulnSignals) {
+        if (s.includes(kw)) hits += 1;
+    }
+    const base = emotion === "sad" || emotion === "angry" ? 65 : 25;
+    const vulnerability = Math.min(100, base + hits * 20);
+    return { emotion, vulnerability };
+}
+
 function detectEmotion(message = "") {
     const s = message.toLowerCase();
     if (s.includes("sad") || s.includes("cry") || s.includes("hurt")) return "sad";
@@ -393,7 +411,7 @@ Mirror lightly: "bro", "fr", "ngl", emojis — but avoid slang if user is sad/an
 
         /* 9.5 OUTPUT REPUTATION GUARD — MD Layer 4 */
         aiMessage = applyOutputSafetyGuard(aiMessage, userId);
-        const emotion = detectEmotion(userMessage);
+        const { emotion, vulnerability } = estimateEmotionalSignals(userMessage);
 
         if (genZ.isGenZ && (emotion === "neutral" || emotion === "excited")) {
             aiMessage = mirrorUserStyle(userMessage, aiMessage, { communicationStyle });
@@ -405,7 +423,7 @@ Mirror lightly: "bro", "fr", "ngl", emojis — but avoid slang if user is sad/an
         storeChatMemory(userId, userMessage, "user", mode, conversationId).catch(() => { });
         storeChatMemory(userId, aiMessage, "ai", mode, conversationId).catch(() => { });
         extractLifeContext(userId, userMessage, conversationId).catch(() => { });
-        detectAndCreateMemory(userId, conversationId, null, userMessage, { mode }).catch(() => { });
+        detectAndCreateMemory(userId, conversationId, null, userMessage, { mode, emotion, vulnerability }).catch(() => { });
         recordDailyMetrics(userId).catch(() => { });
 
         /* 12. RETURN RESPONSE IMMEDIATELY */
@@ -622,7 +640,7 @@ export async function* generateStreamingChatResponse(
         // Final sanitization & safety guard
         accumulated = sanitize(accumulated);
         accumulated = applyOutputSafetyGuard(accumulated, userId);
-        const emotion = detectEmotion(userMessage);
+        const { emotion, vulnerability } = estimateEmotionalSignals(userMessage);
 
         if (genZ.isGenZ && (emotion === "neutral" || emotion === "excited")) {
             accumulated = mirrorUserStyle(userMessage, accumulated, { communicationStyle });
@@ -632,7 +650,7 @@ export async function* generateStreamingChatResponse(
         storeChatMemory(userId, userMessage, "user", mode, conversationId).catch(() => { });
         storeChatMemory(userId, accumulated, "ai", mode, conversationId).catch(() => { });
         extractLifeContext(userId, userMessage, conversationId).catch(() => { });
-        detectAndCreateMemory(userId, conversationId, null, userMessage, { mode }).catch(() => { });
+        detectAndCreateMemory(userId, conversationId, null, userMessage, { mode, emotion, vulnerability }).catch(() => { });
         recordDailyMetrics(userId).catch(() => { });
 
         const followups = getSuggestedFollowups(mode, emotion);
