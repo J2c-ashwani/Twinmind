@@ -76,6 +76,17 @@ router.get('/talking/status', requireAdminSecret, async (req,res) => {
     catch(error) { logger.error('[GROWTH ROUTE] Talking-reel status failed:',error); res.status(503).json({success:false,error:error.message}); }
 });
 
+router.post('/talking/prepare', requireAdminSecret, async (req,res) => {
+    try {
+        const day = req.body?.date || req.query?.date || undefined;
+        const result = await talkingReelService.ensureReady(day);
+        res.json({success:true,result});
+    } catch(error) {
+        logger.error('[GROWTH ROUTE] Talking-reel prepare failed:',error);
+        res.status(500).json({success:false,error:error.message});
+    }
+});
+
 /**
  * GET /api/admin/growth/diagnostic
  * Verifies system binaries (ffmpeg, python3, edge-tts, PIL) for video engine

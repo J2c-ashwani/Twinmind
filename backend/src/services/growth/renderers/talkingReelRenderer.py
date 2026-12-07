@@ -1,7 +1,7 @@
 """Caption, dynamically punch-in, mix subtle ambience, and assemble high-retention vertical reels."""
 from array import array
 from pathlib import Path
-import json, math, re, subprocess, sys, wave
+import gc, json, math, re, subprocess, sys, wave
 from PIL import Image, ImageDraw, ImageFont
 
 W, H, FPS = 1080, 1920, 24
@@ -308,13 +308,9 @@ def draw_showdown_header(draw, eyebrow, question, comp_name, active_speaker, eye
     draw.text((820 - rw // 2, y0 + 14), r_txt, font=badge_font, fill=WHITE)
 
 
-def draw_showdown_glass_cta(draw, fonts, comp_name, vote_choices):
+def draw_showdown_glass_cta(draw, cta_fonts, comp_name, vote_choices):
     draw.rectangle((0, 960, W, H), fill=(10, 10, 24, 150))
-    eyebrow_f = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 24)
-    q_f = ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 42)
-    chip_f = ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 28)
-    cta_f = ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 36)
-    sub_f = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 24)
+    eyebrow_f, q_f, chip_f, cta_f, sub_f = cta_fonts
 
     cx0, cy0, cx1, cy1 = 62, 1010, W - 62, 1500
     draw.rounded_rectangle((cx0, cy0, cx1, cy1), radius=40, fill=(18, 16, 40, 236), outline=(168, 85, 247, 250), width=4)
@@ -388,8 +384,15 @@ def render_showdown(spec, tmp, fonts):
     eyebrow_font = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 24)
     poll_font = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 24)
     disc_font = ImageFont.truetype(str(fonts / 'Font-Bold.ttf'), 20)
+    cta_fonts = (
+        eyebrow_font,
+        ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 42),
+        ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 28),
+        ImageFont.truetype(str(fonts / 'Font-Black.ttf'), 36),
+        eyebrow_font,
+    )
 
-    normalized, durations = [], []
+    normalized, audio_clips, durations = [], [], []
     n_scenes = len(spec['files'])
     last_cta_local = None
 
@@ -425,52 +428,70 @@ def render_showdown(spec, tmp, fonts):
         elif extra_tail > 0.0:
             vf_base += f',tpad=stop_mode=clone:stop_duration={extra_tail:.3f}'
 
+        # Pre-extract trimmed audio before launching video encode so encode never opens source MP4 concurrently or allocates audio filters.
+        audio_target = tmp / f'scene-{i + 1}.m4a'
+        run([
+            *FFMPEG, '-y', '-threads', '1', '-ss', f'{trim_start:.3f}', '-i', str(source),
+            '-t', f'{duration:.3f}', '-vn', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', str(audio_target)
+        ])
+
         target = tmp / f'scene-{i + 1}.mp4'
+        dec_log = tmp / f'dec-{i + 1}.log'
+        enc_log = tmp / f'enc-{i + 1}.log'
         decode_args = [*FFMPEG, '-threads', '1', '-ss', f'{trim_start:.3f}', '-i', str(source), '-t', f'{duration:.3f}', '-vf', vf_base, '-pix_fmt', 'rgb24', '-threads:v', '1', '-f', 'rawvideo', 'pipe:1']
-        encode_args = [*FFMPEG, '-y', '-threads', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', 'pipe:0', '-threads', '1', '-ss', f'{trim_start:.3f}', '-i', str(source), '-map', '0:v:0', '-map', '1:a:0', '-af', f'apad=pad_dur={extra_tail + 0.5:.3f}', '-t', f'{duration:.3f}', '-c:v', 'libx264', '-threads:v', '1', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', str(target)]
+        encode_args = [*FFMPEG, '-y', '-threads', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', 'pipe:0', '-an', '-c:v', 'libx264', '-threads:v', '1', '-preset', 'superfast', '-x264-params', 'rc-lookahead=2:ref=1:bframes=0:sync-lookahead=0:scenecut=0', '-crf', '21', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(target)]
 
         frame_size = W * H * 3
         frame_ix = 0
-        with subprocess.Popen(decode_args, stdout=subprocess.PIPE) as decode:
-            with subprocess.Popen(encode_args, stdin=subprocess.PIPE) as encode:
-                while True:
-                    raw = decode.stdout.read(frame_size)
-                    if len(raw) != frame_size:
-                        break
-                    local_t = frame_ix / FPS
-                    frame_ix += 1
-                    image = Image.frombytes('RGB', (W, H), raw)
+        with open(dec_log, 'w') as dlf, open(enc_log, 'w') as elf:
+            with subprocess.Popen(decode_args, stdout=subprocess.PIPE, stderr=dlf) as decode:
+                with subprocess.Popen(encode_args, stdin=subprocess.PIPE, stderr=elf) as encode:
+                    try:
+                        while True:
+                            raw = decode.stdout.read(frame_size)
+                            if len(raw) != frame_size:
+                                break
+                            local_t = frame_ix / FPS
+                            frame_ix += 1
+                            image = Image.frombytes('RGB', (W, H), raw)
 
-                    if i == n_scenes - 1 and last_cta_local is not None and local_t >= last_cta_local:
-                        prog = min(1.0, (local_t - last_cta_local) / 1.9)
-                        z = 1.0 + 0.045 * prog
-                        cw, ch = int(W / z), int(H / z)
-                        lx, ly = (W - cw) // 2, int((H - ch) * 0.28)
-                        image = image.crop((lx, ly, lx + cw, ly + ch)).resize((W, H), Image.Resampling.BILINEAR)
+                            if i == n_scenes - 1 and last_cta_local is not None and local_t >= last_cta_local:
+                                prog = min(1.0, (local_t - last_cta_local) / 1.9)
+                                z = 1.0 + 0.045 * prog
+                                cw, ch = int(W / z), int(H / z)
+                                lx, ly = (W - cw) // 2, int((H - ch) * 0.28)
+                                image = image.crop((lx, ly, lx + cw, ly + ch)).resize((W, H), Image.Resampling.BILINEAR)
 
-                    overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-                    d = ImageDraw.Draw(overlay)
+                            overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+                            d = ImageDraw.Draw(overlay)
 
-                    active_burst = next((b for b in bursts if b[0]['start'] <= local_t <= b[-1]['end']), None)
-                    active_spk = active_burst[0]['speaker'] if active_burst else None
-                    in_cta = (i == n_scenes - 1 and last_cta_local is not None and local_t >= last_cta_local)
-                    draw_showdown_header(d, eyebrow, question, comp_name, 'RIGHT' if in_cta else active_spk, eyebrow_font, title_font, badge_font)
+                            active_burst = next((b for b in bursts if b[0]['start'] <= local_t <= b[-1]['end']), None)
+                            active_spk = active_burst[0]['speaker'] if active_burst else None
+                            in_cta = (i == n_scenes - 1 and last_cta_local is not None and local_t >= last_cta_local)
+                            draw_showdown_header(d, eyebrow, question, comp_name, 'RIGHT' if in_cta else active_spk, eyebrow_font, title_font, badge_font)
 
-                    if in_cta:
-                        draw_showdown_glass_cta(d, fonts, comp_name, vote_choices)
-                        draw_showdown_footer(d, '', disclaimer, False, poll_font, disc_font)
-                    else:
-                        if active_burst:
-                            draw_kinetic_burst(d, active_burst, local_t, pop_font, pop_fallback, MINT if active_spk == 'LEFT' else GOLD)
-                        show_vote = (i == n_scenes - 1) and (local_t >= max(0.0, last_cta_local - 3.9))
-                        draw_showdown_footer(d, vote_bar, disclaimer, show_vote, poll_font, disc_font)
+                            if in_cta:
+                                draw_showdown_glass_cta(d, cta_fonts, comp_name, vote_choices)
+                                draw_showdown_footer(d, '', disclaimer, False, poll_font, disc_font)
+                            else:
+                                if active_burst:
+                                    draw_kinetic_burst(d, active_burst, local_t, pop_font, pop_fallback, MINT if active_spk == 'LEFT' else GOLD)
+                                show_vote = (i == n_scenes - 1) and (local_t >= max(0.0, last_cta_local - 3.9))
+                                draw_showdown_footer(d, vote_bar, disclaimer, show_vote, poll_font, disc_font)
 
-                    image.paste(overlay, mask=overlay)
-                    encode.stdin.write(image.tobytes())
+                            image.paste(overlay, mask=overlay)
+                            encode.stdin.write(image.tobytes())
+                            del overlay, d, image
+                    except BrokenPipeError as exc:
+                        encode.wait()
+                        elf.flush()
+                        raise RuntimeError(f'Showdown Scene {i + 1} encoder pipe broke (rc={encode.returncode}, frame={frame_ix}): {enc_log.read_text()[-600:]}') from exc
         if not frame_ix or decode.returncode != 0 or encode.returncode != 0:
-            raise RuntimeError(f'Showdown Scene {i + 1} render failed')
+            raise RuntimeError(f'Showdown Scene {i + 1} render failed (dec={decode.returncode}, enc={encode.returncode}): {enc_log.read_text()[-400:]} | {dec_log.read_text()[-400:]}')
         normalized.append(target)
+        audio_clips.append(audio_target)
         durations.append(probe_duration(target, video=True))
+        gc.collect()
 
     cuts = []
     acc = 0.0
@@ -488,17 +509,17 @@ def render_showdown(spec, tmp, fonts):
         for scene, duration in zip(normalized, durations)
     ))
     args = [*FFMPEG, '-y', '-f', 'concat', '-safe', '1', '-i', str(manifest)]
-    for scene in normalized:
-        args += ['-vn', '-i', str(scene)]
+    for ac in audio_clips:
+        args += ['-i', str(ac)]
     args += ['-i', str(sfx_path)]
 
     filters = [
         f'[{index}:a]aresample=48000,apad,atrim=duration={duration:.6f},asetpts=PTS-STARTPTS[a{index}]'
         for index, duration in enumerate(durations, start=1)
     ]
-    audio_inputs = ''.join(f'[a{index}]' for index in range(1, len(normalized) + 1))
-    filters.append(audio_inputs + f'concat=n={len(normalized)}:v=0:a=1[speech]')
-    filters.append(f'[{len(normalized) + 1}:a]aresample=48000,apad,atrim=duration={sum(durations):.6f}[bed]')
+    audio_inputs = ''.join(f'[a{index}]' for index in range(1, len(audio_clips) + 1))
+    filters.append(audio_inputs + f'concat=n={len(audio_clips)}:v=0:a=1[speech]')
+    filters.append(f'[{len(audio_clips) + 1}:a]aresample=48000,apad,atrim=duration={sum(durations):.6f}[bed]')
     filters.append('[speech][bed]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[aout]')
     args += [
         '-filter_complex', ';'.join(filters),
