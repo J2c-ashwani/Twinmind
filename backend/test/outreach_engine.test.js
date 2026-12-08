@@ -4,6 +4,7 @@ import leadDiscoveryService, { PERMANENT_SUPPRESSION_LIST } from '../src/service
 import prOutreachService from '../src/services/prOutreachService.js';
 import investorOutreachService from '../src/services/investorOutreachService.js';
 import acquisitionCampaignService from '../src/services/acquisitionCampaignService.js';
+import supabaseAdmin from '../src/config/supabase.js';
 
 describe('Autonomous Continuous Outreach Engine & Auto-Replenishment', () => {
 
@@ -84,18 +85,69 @@ describe('Autonomous Continuous Outreach Engine & Auto-Replenishment', () => {
             assert.strictEqual(addedAgain, 0);
         });
 
-        it('should verify PR, Investor, and Acquisition services retain active queues >= 15', () => {
+        it('should verify PR and Investor services retain active catalog queues', () => {
             const prStatus = prOutreachService.getStatus();
             const invStatus = investorOutreachService.getStatus();
-            const acqStatus = acquisitionCampaignService.getStatus();
 
             assert.ok(prStatus.pendingInQueue >= 15, `PR queue should be >= 15 (got ${prStatus.pendingInQueue})`);
             assert.ok(invStatus.pendingInQueue >= 15, `Investor queue should be >= 15 (got ${invStatus.pendingInQueue})`);
-            assert.ok(acqStatus.pendingInQueue >= 15, `Acquisition queue should be >= 15 (got ${acqStatus.pendingInQueue})`);
 
             assert.strictEqual(prStatus.dailyLimit, 6);
             assert.strictEqual(invStatus.dailyLimit, 3);
-            assert.strictEqual(acqStatus.dailyLimit, 8);
+        });
+
+        it('reports the durable acquisition queue and never retries a stale catalog contact', async (t) => {
+            const priorState = acquisitionCampaignService.state;
+            acquisitionCampaignService.state = {
+                ...priorState,
+                queue: [{ status: 'pending', email: 'old-buyer@example.com' }]
+            };
+            t.after(() => { acquisitionCampaignService.state = priorState; });
+
+            const previousSend = {
+                organization: 'Example Buyer',
+                recipient_name: 'Buyer',
+                sent_at: '2026-11-11T17:00:00Z',
+                resend_id: 'previous-send',
+                status: 'sent'
+            };
+            const responses = [
+                { data: [], count: 0 },
+                { data: [previousSend], count: 25 },
+                { data: null, count: 0 },
+                { data: [] }
+            ];
+            const queries = [];
+            t.mock.method(supabaseAdmin, 'from', (table) => {
+                assert.strictEqual(table, 'outreach_campaign_leads');
+                const response = responses.shift();
+                const operations = [];
+                queries.push(operations);
+                const query = { then: (resolve, reject) => Promise.resolve(response).then(resolve, reject) };
+                for (const operation of ['select', 'eq', 'contains', 'not', 'gte', 'order', 'limit', 'range']) {
+                    query[operation] = (...args) => {
+                        operations.push([operation, ...args]);
+                        return query;
+                    };
+                }
+                return query;
+            });
+
+            const status = await acquisitionCampaignService.getStatus();
+            assert.strictEqual(status.queueAvailable, true);
+            assert.strictEqual(status.pendingInQueue, 0);
+            assert.strictEqual(status.nextUp, null);
+            assert.strictEqual(status.totalSentHistory, 25);
+            assert.strictEqual(status.lastSentTimestamp, previousSend.sent_at);
+            assert.deepStrictEqual(await acquisitionCampaignService.executeTick(true), {
+                action: 'idle', reason: 'no_eligible_buyers'
+            });
+            assert.strictEqual(queries.length, 4);
+            for (const operations of [queries[0], queries[3]]) {
+                assert.ok(operations.some(([name, column, value]) =>
+                    name === 'contains' && column === 'metadata' && value.email_opt_in === true
+                ));
+            }
         });
     });
 });

@@ -153,7 +153,13 @@ class GrowthDashboardService {
 
         const prStatus = prOutreachService.getStatus();
         const invStatus = investorOutreachService.getStatus();
-        const maStatus = acquisitionCampaignService.getStatus();
+        const maStatus = await acquisitionCampaignService.getStatus();
+        let maScheduleStatus = 'Paused';
+        if (maStatus.campaignEnabled) {
+            if (!maStatus.queueAvailable) maScheduleStatus = 'Queue unavailable';
+            else if (!maStatus.nextUp) maScheduleStatus = 'Waiting for a verified decision-maker with email permission';
+            else maScheduleStatus = 'Running (America/New_York business hours)';
+        }
 
         const totalDispatched =
             outboundByTrack.pr.sent + outboundByTrack.investor.sent + outboundByTrack.acquisition.sent;
@@ -236,8 +242,8 @@ class GrowthDashboardService {
                 {
                     area: 'M&A Outreach Dispatches',
                     primaryKpi: 'API-recorded email dispatches (replies tracked manually)',
-                    currentValue: `${outboundByTrack.acquisition.sent} sent, ${outboundByTrack.acquisition.bounced} bounced, ${outboundByTrack.acquisition.unsubscribed} unsubscribed, ${outboundByTrack.acquisition.pending} pending`,
-                    status: maStatus.campaignEnabled ? 'Running (America/New_York business hours)' : 'Paused',
+                    currentValue: `${outboundByTrack.acquisition.sent} sent, ${outboundByTrack.acquisition.bounced} bounced, ${outboundByTrack.acquisition.unsubscribed} unsubscribed, ${maStatus.pendingInQueue ?? "unknown"} eligible for email`,
+                    status: maScheduleStatus,
                 },
                 {
                     area: 'Outbound Dispatch Health',
@@ -261,9 +267,10 @@ class GrowthDashboardService {
                 },
                 ma: {
                     ...outboundByTrack.acquisition,
+                    pending: maStatus.pendingInQueue,
                     sentToday: maStatus.sentToday,
                     dailyLimit: maStatus.dailyLimit,
-                    nextUp: maStatus.nextUp ? `${maStatus.nextUp.recipientName || maStatus.nextUp.company} (${maStatus.nextUp.company})` : 'Queue empty',
+                    nextUp: maStatus.nextUp ? `${maStatus.nextUp.recipientName || maStatus.nextUp.company} (${maStatus.nextUp.company})` : maScheduleStatus,
                 },
             },
         };

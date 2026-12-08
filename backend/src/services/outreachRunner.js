@@ -4,6 +4,8 @@ import { sendEmail } from './emailService.js';
 import { supabaseAdmin } from '../config/supabase.js';
 import leadDiscoveryService, { PERMANENT_SUPPRESSION_LIST } from './leadDiscoveryService.js';
 
+import { applyBuyerFlags, eligibleBuyers, emailProblem } from './acquisitionBuyerPolicy.js';
+
 const activeTicks = new Set();
 
 function normalizeEmail(email) {
@@ -22,7 +24,7 @@ function buildIdempotencyKey(campaignType, candidate) {
 /**
  * Checks global suppression list + any terminal/active Supabase record for this email across campaigns.
  */
-async function isEmailSuppressed(email, campaignType) {
+async function isEmailSuppressed(email, campaignType, ownedId) {
     const norm = normalizeEmail(email);
     if (!norm || PERMANENT_SUPPRESSION_LIST.has(norm) || !leadDiscoveryService.isValidEmail(norm)) {
         return 'suppressed_contact';
@@ -31,7 +33,7 @@ async function isEmailSuppressed(email, campaignType) {
     try {
         const { data: priorRows, error } = await supabaseAdmin
             .from('outreach_campaign_leads')
-            .select('status, campaign_type')
+            .select('id, status, campaign_type')
             .eq('email', norm);
 
         if (error) {
@@ -39,14 +41,11 @@ async function isEmailSuppressed(email, campaignType) {
             return 'suppression_lookup_unavailable';
         }
 
-        for (const row of priorRows || []) {
-            if (row.status === 'unsubscribed' || row.status === 'bounced') {
-                return `previously_${row.status}`;
-            }
-            if (row.campaign_type === campaignType && ['sent', 'sending', 'skipped'].includes(row.status)) {
-                return `already_${row.status}`;
-            }
-        }
+        const suppressed = (priorRows || []).find(row => ['unsubscribed', 'bounced'].includes(row.status));
+        if (suppressed) return `previously_${suppressed.status}`;
+        const previous = (priorRows || []).find(row => row.campaign_type === campaignType &&
+            ['sent', 'sending', 'skipped'].includes(row.status) && !(ownedId && row.id === ownedId && row.status === 'sending'));
+        if (previous) return `already_${previous.status}`;
     } catch (err) {
         logger.warn(`[OUTREACH] Suppression lookup exception: ${err.message}`);
         return 'suppression_lookup_unavailable';
@@ -59,20 +58,19 @@ async function isEmailSuppressed(email, campaignType) {
  * Atomically claims one pending Supabase lead (pending -> sending) so concurrent workers cannot double-send.
  */
 async function claimNextDatabaseCandidate(campaignType, nowIso) {
-    const { data: pendingRows, error } = await supabaseAdmin
-        .from('outreach_campaign_leads')
-        .select('*')
-        .eq('campaign_type', campaignType)
-        .eq('status', 'pending')
-        .order('created_at', { ascending: true })
-        .limit(5);
-
-    if (error || !pendingRows || pendingRows.length === 0) {
-        return null;
+    const isAcquisition = campaignType === 'acquisition';
+    let pendingRows;
+    if (isAcquisition) {
+        pendingRows = await eligibleBuyers(5);
+    } else {
+        const { data, error } = await supabaseAdmin.from('outreach_campaign_leads').select('*')
+            .eq('campaign_type', campaignType).eq('status', 'pending').order('created_at', { ascending: true }).limit(5);
+        if (error) throw error;
+        pendingRows = data || [];
     }
 
     for (const row of pendingRows) {
-        const { data: claimed, error: claimErr } = await supabaseAdmin
+        const claimQuery = supabaseAdmin
             .from('outreach_campaign_leads')
             .update({
                 status: 'sending',
@@ -80,13 +78,16 @@ async function claimNextDatabaseCandidate(campaignType, nowIso) {
                 updated_at: nowIso,
             })
             .eq('id', row.id)
-            .eq('status', 'pending')
+            .eq('status', 'pending');
+        const { data: claimed, error: claimErr } = await (isAcquisition
+            ? applyBuyerFlags(claimQuery).eq('email', row.email).eq('organization', row.organization)
+                .eq('recipient_name', row.recipient_name).eq('metadata', JSON.stringify(row.metadata))
+            : claimQuery)
             .select('*')
             .maybeSingle();
 
-        if (!claimErr && claimed) {
-            return claimed;
-        }
+        if (claimErr && isAcquisition) throw claimErr;
+        if (!claimErr && claimed && (!isAcquisition || !emailProblem(claimed))) return claimed;
     }
 
     return null;
@@ -107,6 +108,7 @@ export async function executeOutreachTick({
     organizationTagKey,
     force = false,
 }) {
+    const usesCatalog = campaignType !== 'acquisition';
     service._refreshDailyQuota();
 
     if (process.env[autorunEnvVar] === 'false' && !force) {
@@ -141,12 +143,14 @@ export async function executeOutreachTick({
             }
         }
 
-        try {
-            await leadDiscoveryService.replenishQueue(campaignType, 15);
-        } catch (replenishErr) {
-            logger.warn(`${logPrefix} DB replenishment notice: ${replenishErr.message}`);
+        if (usesCatalog) {
+            try {
+                await leadDiscoveryService.replenishQueue(campaignType, 15);
+            } catch (replenishErr) {
+                logger.warn(`${logPrefix} DB replenishment notice: ${replenishErr.message}`);
+            }
+            leadDiscoveryService.replenishLocalQueue(service.state, campaignType, 15);
         }
-        leadDiscoveryService.replenishLocalQueue(service.state, campaignType, 15);
 
         const nowIso = new Date().toISOString();
         let candidate = null;
@@ -169,9 +173,10 @@ export async function executeOutreachTick({
             }
         } catch (dbErr) {
             logger.warn(`${logPrefix} Supabase claim fallback: ${dbErr.message}`);
+            if (!usesCatalog) return { action: 'skipped', reason: 'queue_unavailable' };
         }
 
-        if (!candidate) {
+        if (!candidate && usesCatalog) {
             candidateIndex = (service.state.queue || []).findIndex((t) => t.status === 'pending');
             if (candidateIndex !== -1) {
                 candidate = service.state.queue[candidateIndex];
@@ -182,29 +187,25 @@ export async function executeOutreachTick({
         }
 
         if (!candidate) {
-            return { action: 'idle', reason: 'queue_empty' };
+            return { action: 'idle', reason: usesCatalog ? 'queue_empty' : 'no_eligible_buyers' };
         }
 
         // Enforce unified suppression + DB cross-check BEFORE calling Resend
-        const suppressionReason = await isEmailSuppressed(candidate.email, campaignType);
+        const suppressionReason = await isEmailSuppressed(candidate.email, campaignType, isDbCandidate ? candidate.id : null);
         if (suppressionReason) {
-            // Note: DB row was just moved to 'sending' by us, so ignore only our own 'sending' state for isDbCandidate
-            const ignoreOwnSending = isDbCandidate && suppressionReason === 'already_sending';
-            if (!ignoreOwnSending) {
-                logger.warn(`${logPrefix} Candidate ${candidate.email} blocked (${suppressionReason}).`);
-                if (isDbCandidate) {
-                    await supabaseAdmin
-                        .from('outreach_campaign_leads')
-                        .update({ status: 'skipped', error: suppressionReason, updated_at: nowIso })
-                        .eq('id', candidate.id);
-                }
-                if (candidateIndex !== -1) {
-                    candidate.status = 'skipped';
-                    candidate.error = suppressionReason;
-                    service._saveState();
-                }
-                return { action: 'skipped', reason: suppressionReason, candidate: candidate.email };
+            logger.warn(`${logPrefix} Candidate ${candidate.email} blocked (${suppressionReason}).`);
+            if (isDbCandidate) {
+                await supabaseAdmin
+                    .from('outreach_campaign_leads')
+                    .update({ status: 'skipped', error: suppressionReason, updated_at: nowIso })
+                    .eq('id', candidate.id);
             }
+            if (candidateIndex !== -1) {
+                candidate.status = 'skipped';
+                candidate.error = suppressionReason;
+                service._saveState();
+            }
+            return { action: 'skipped', reason: suppressionReason, candidate: candidate.email };
         }
 
         const htmlContent = `
@@ -283,7 +284,7 @@ ${footerNote}
                 });
             }
 
-            leadDiscoveryService.replenishLocalQueue(service.state, campaignType, 15);
+            if (usesCatalog) leadDiscoveryService.replenishLocalQueue(service.state, campaignType, 15);
             service._saveState();
 
             return {

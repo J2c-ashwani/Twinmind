@@ -5,6 +5,7 @@ import { forEachPage, forEachAuthUserPage } from '../utils/supabasePagination.js
 import { calculateDeterministicPersonality } from '../services/deterministicPersonality.js';
 import { sendRecoveryEmail, sendProductUpdateEmail } from '../services/emailService.js';
 import acquisitionCampaignService from '../services/acquisitionCampaignService.js';
+import { scanBuyerSources, researchStatus, recordBuyer, recordPermission } from '../services/acquisitionResearchService.js';
 import adminAnalyticsService from '../services/adminAnalyticsService.js';
 import aiService from '../services/aiService.js';
 
@@ -518,13 +519,30 @@ router.post('/seed-proactive-greetings', requireAdminAuth, requireAdminSecret, a
  * GET /api/admin/campaign/status
  * Get M&A acquisition campaign status, queue, and send counters
  */
-router.get('/campaign/status', requireAdminSecret, (req, res) => {
+router.get('/campaign/status', requireAdminSecret, async (req, res) => {
     try {
-        const status = acquisitionCampaignService.getStatus();
+        const status = await acquisitionCampaignService.getStatus();
         res.json({ success: true, status });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }
+});
+
+// Research and permission records are private. Collecting or recording a buyer never dispatches a message.
+router.get('/campaign/research', requireAdminSecret, async (req, res, next) => {
+    try { res.json(await researchStatus()); } catch (error) { next(error); }
+});
+router.post('/campaign/research/scan', requireAdminSecret, async (req, res, next) => {
+    try {
+        const result = await scanBuyerSources();
+        res.status(result.complete ? 200 : 503).json(result);
+    } catch (error) { next(error); }
+});
+router.post('/campaign/research/buyers', requireAdminSecret, async (req, res, next) => {
+    try { res.json(await recordBuyer(req.body)); } catch (error) { next(error); }
+});
+router.post('/campaign/research/permission', requireAdminSecret, async (req, res, next) => {
+    try { res.json(await recordPermission(req.body)); } catch (error) { next(error); }
 });
 
 /**
@@ -535,7 +553,7 @@ router.post('/campaign/trigger-next', requireAdminSecret, async (req, res) => {
     try {
         const force = req.body?.force === true || req.query?.force === 'true';
         const result = await acquisitionCampaignService.executeTick(force);
-        res.json({ success: true, result, status: acquisitionCampaignService.getStatus() });
+        res.json({ success: true, result, status: await acquisitionCampaignService.getStatus() });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }

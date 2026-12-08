@@ -2,8 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import logger from '../config/logger.js';
-import leadDiscoveryService from './leadDiscoveryService.js';
+import supabaseAdmin from '../config/supabase.js';
 import { executeOutreachTick } from './outreachRunner.js';
+import { eligibleBuyers } from './acquisitionBuyerPolicy.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,8 +51,6 @@ class AcquisitionCampaignService {
         this.senderEmail = process.env.ACQUISITION_FROM_EMAIL || 'Ashwani Kumar <ashwani@mail.twingenie.app>';
         this.replyTo = process.env.ACQUISITION_REPLY_TO || 'ashwani@twingenie.app';
         this.state = this._loadState();
-        leadDiscoveryService.replenishLocalQueue(this.state, 'acquisition', 15);
-        this._saveState();
     }
 
     _loadState() {
@@ -101,32 +100,72 @@ class AcquisitionCampaignService {
         }
     }
 
-    getStatus() {
-        this._refreshDailyQuota();
-        leadDiscoveryService.replenishLocalQueue(this.state, 'acquisition', 15);
-        const pendingCount = (this.state.queue || []).filter(q => q.status === 'pending').length;
-        const sentTotal = (this.state.history || []).length;
-        const windowCheck = isNorthStarBusinessHours();
-
-        return {
+    async getStatus() {
+        const date = new Date().toISOString().slice(0, 10);
+        const base = {
             campaignEnabled: process.env.CAMPAIGN_AUTORUN !== 'false',
-            businessHours: windowCheck,
+            businessHours: isNorthStarBusinessHours(),
+            recipientPolicy: 'named_decision_maker_personal_email_opt_in',
             senderEmail: this.senderEmail,
             replyTo: this.replyTo,
-            sentToday: this.state.sentToday,
-            dailyLimit: this.dailyLimit,
-            lastSentTimestamp: this.state.lastSentTimestamp,
-            pendingInQueue: pendingCount,
-            totalSentHistory: sentTotal,
-            nextUp: (this.state.queue || []).find(q => q.status === 'pending') || null,
-            recentSent: (this.state.history || []).slice(-3)
+            dailyLimit: this.dailyLimit
         };
+        try {
+            const [pending, history, today] = await Promise.all([
+                eligibleBuyers(),
+                supabaseAdmin.from('outreach_campaign_leads')
+                    .select('organization,recipient_name,status,sent_at,resend_id', { count: 'exact' })
+                    .eq('campaign_type', 'acquisition')
+                    .not('resend_id', 'is', null)
+                    .not('sent_at', 'is', null)
+                    .order('sent_at', { ascending: false })
+                    .limit(3),
+                supabaseAdmin.from('outreach_campaign_leads')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('campaign_type', 'acquisition')
+                    .not('resend_id', 'is', null)
+                    .gte('sent_at', `${date}T00:00:00Z`)
+            ]);
+            const error = history.error || today.error;
+            if (error) throw error;
+
+            const next = pending[0];
+            const recentSent = (history.data || []).map(row => ({
+                company: row.organization,
+                recipientName: row.recipient_name,
+                status: row.status,
+                sentAt: row.sent_at,
+                resendId: row.resend_id
+            }));
+            return {
+                ...base,
+                queueAvailable: true,
+                sentToday: today.count,
+                lastSentTimestamp: recentSent[0]?.sentAt || null,
+                pendingInQueue: pending.length,
+                totalSentHistory: history.count,
+                nextUp: next ? { company: next.organization, recipientName: next.recipient_name, attempts: next.attempts } : null,
+                recentSent
+            };
+        } catch (error) {
+            logger.warn(`[CAMPAIGN] Could not read the acquisition queue: ${error.message}`);
+            return {
+                ...base,
+                queueAvailable: false,
+                sentToday: null,
+                lastSentTimestamp: null,
+                pendingInQueue: null,
+                totalSentHistory: null,
+                nextUp: null,
+                recentSent: []
+            };
+        }
     }
 
     /**
      * Executes one scheduled pitch to the next acquirer in line.
      * Respects business hours, daily limits, and 45-minute cooling intervals.
-     * Continuously self-replenishes via PostgreSQL Supabase and local discovery catalogs.
+     * Reads acquisition leads with email opt-in from Supabase.
      */
     async executeTick(force = false) {
         return executeOutreachTick({
