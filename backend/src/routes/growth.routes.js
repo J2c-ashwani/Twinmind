@@ -79,7 +79,8 @@ router.get('/talking/status', requireAdminSecret, async (req,res) => {
 router.post('/talking/prepare', requireAdminSecret, async (req,res) => {
     try {
         const day = req.body?.date || req.query?.date || undefined;
-        const result = await talkingReelService.ensureReady(day);
+        const forceRender = req.body?.forceRender === true || req.query?.forceRender === 'true';
+        const result = await talkingReelService.ensureReady(day, { forceRender });
         res.json({success:true,result});
     } catch(error) {
         logger.error('[GROWTH ROUTE] Talking-reel prepare failed:',error);

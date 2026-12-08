@@ -113,15 +113,15 @@ export function makeSceneRequest(script,index,options={}) {
     if (index === 0) {
       text = `Generate a high-energy ${duration} stylized 3D animated vertical 9:16 confrontation in ${settingDesc} with ${voiceStyle}. ${charDesc} ` +
         `Immediate explosive action at frame 0.1s: [0-4s] RIGHT violet bot surges forward cutting off LEFT with sharp gesture and intense glare, speaking fast in a bold alpha male voice; [4-7.5s] LEFT bot recoils defensively in its stereotypical tone; [7.5-${parseInt(duration, 10) || 12}s] RIGHT interrupts cold with zero hesitation. ` +
-        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T and brand names crisply. Zero burned-in text, captions, letters, logos, music, or SFX. Finish all words cleanly before 10.5s with ZERO trailing hums. Vibe: ${moodDesc}. Say ONLY the exact Scene 1 lines:\n${turns}`;
+        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T and brand names crisply. Zero burned-in text, captions, letters, logos, music, or SFX. Finish all words cleanly before 10.5s with ZERO repeated words, stammers, or trailing hums. Vibe: ${moodDesc}. Say ONLY the exact Scene 1 lines:\n${turns}`;
     } else if (index === 1) {
       text = `Extend the previous video seamlessly starting right from its ending. Keep the exact same two 3D futuristic bots (${charDesc}), dark showdown arena, neon rim lights, and contrasting voices from Scene 1. ` +
         `[0-4.5s] RIGHT violet bot leans forward pressing personal memory & pattern truth; [4.5-7.2s] LEFT bot pushes back defensively; [7.2-10s] RIGHT shuts LEFT down cold with deadpan dominance. ` +
-        `Say ONLY the new Scene 2 lines below (do NOT repeat Scene 1). Zero burned-in text/captions/logos/music/SFX, finish speaking cleanly before 8.8s. Vibe: ${moodDesc}. Exact Scene 2 dialogue:\n${turns}`;
+        `Say ONLY the new Scene 2 lines below (do NOT repeat Scene 1). Zero burned-in text/captions/logos/music/SFX, finish speaking cleanly before 8.8s with ZERO repeated words or stammers. Vibe: ${moodDesc}. Exact Scene 2 dialogue:\n${turns}`;
     } else {
       text = `Extend the previous video seamlessly starting right from its ending. Keep the exact same two 3D bots (${charDesc}), voices, dark showdown arena, and neon rim lights. ` +
         `[0-3.5s] LEFT bot reacts defensively or droops in realization; [3.5-8s] RIGHT violet bot turns squarely centered toward the viewer camera, standing tall with glowing confident violet eyes for the final verdict and holds a silent stare at camera from 6.5s-8.0s. ` +
-        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T crisply. Say ONLY the new Scene 3 lines below (do NOT repeat earlier scenes). Zero burned-in text/captions/logos/music/SFX. Exact Scene 3 dialogue:\n${turns}`;
+        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T crisply. Say ONLY the new Scene 3 lines below (do NOT repeat earlier scenes) with ZERO repeated words or stammers. Zero burned-in text/captions/logos/music/SFX. Exact Scene 3 dialogue:\n${turns}`;
     }
   } else {
     text = isExtension
@@ -382,16 +382,17 @@ export class TalkingReelService {
     const base=process.env.RENDER_EXTERNAL_URL||process.env.API_BASE_URL||'https://twinmind-9l6x.onrender.com';
     return {videoPath:file,videoUrl:base+'/'+launch.publicPath,durationSeconds:21.5,resolution:'1080x1920',renderVersion:TALKING_VERSION,creativeId:launch.script.date,sha256:launch.sha256,source:'founder_approved_launch'};
   }
-  async ensureReady(day=istDate(this.clock())) {
+  async ensureReady(day=istDate(this.clock()), options={}) {
     const launch=await this.launch(day);if(launch)return this.approvedResult(launch);
     if(!isTalkingEnabled())throw Error('Talking-reel production is disabled');
     validateGenerationDate(day,istDate(this.clock()));
-    if(!this.pending.has(day))this.pending.set(day,this.prepare(day).finally(()=>this.pending.delete(day)));
-    return this.pending.get(day);
+    const key = options?.forceRender ? `${day}:force` : day;
+    if(!this.pending.has(key))this.pending.set(key,this.prepare(day, options).finally(()=>this.pending.delete(key)));
+    return this.pending.get(key);
   }
-  async prepare(day) {
+  async prepare(day, options={}) {
     await this.store.init();
-    const ready=await this.store.read(`jobs/${day}/ready.json`);
+    const ready = options?.forceRender ? null : await this.store.read(`jobs/${day}/ready.json`);
     if(ready)return this.materialize(ready);
     const dir=await fs.mkdtemp(path.join(os.tmpdir(),'twingenie-talking-'));
     try {
@@ -444,7 +445,11 @@ export class TalkingReelService {
       const mediaKey=`${day}/${digest.slice(0,16)}.mp4`;
       const videoUrl=await this.store.putBytes(MEDIA_BUCKET,mediaKey,bytes,'video/mp4');
       const value={date:day,mediaKey,videoUrl,sha256:digest,durationSeconds:rendered.durationSeconds,resolution:'1080x1920',renderVersion:TALKING_VERSION,creativeId:day,preparedAt:now(),qa:rendered.qa};
-      await this.store.create(`jobs/${day}/ready.json`,value);
+      if (options?.forceRender) {
+        await this.store.write(`jobs/${day}/ready.json`, value);
+      } else {
+        await this.store.create(`jobs/${day}/ready.json`, value);
+      }
       await this.store.write(`jobs/${day}/status.json`,{status:'ready',at:now(),videoUrl,format:script.format});
       if(script.evidenceId){const used=await this.store.read('comparisons/recent.json')||[];if(!used.some(u=>u.date===day))await this.store.write('comparisons/recent.json',[...used,{date:day,id:script.evidenceId}].slice(-20));}
       await this.store.cleanup(day);

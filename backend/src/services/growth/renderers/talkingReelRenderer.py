@@ -179,6 +179,64 @@ def norm_tok(t):
     return re.sub(r'[^a-z0-9]+', '', str(t or '').lower())
 
 
+INTENTIONAL_REPEATS = frozenset({'very', 'really', 'many', 'much', 'more', 'wait', 'long', 'hard', 'slow', 'fast'})
+
+
+def find_stammer_cuts(ws):
+    """Find back-to-back duplicate content-word stutters (e.g. 'ruining, ruining') to jump-cut out."""
+    cuts = []
+    i = 0
+    while i < len(ws) - 1:
+        t1 = norm_tok(ws[i].get('word') or ws[i].get('text'))
+        t2 = norm_tok(ws[i + 1].get('word') or ws[i + 1].get('text'))
+        s1, e1 = float(ws[i].get('start', 0)), float(ws[i].get('end', 0))
+        s2 = float(ws[i + 1].get('start', 0))
+        if len(t1) >= 4 and t1 == t2 and t1 not in INTENTIONAL_REPEATS and (s2 - e1) < 0.45 and (s2 - s1) <= 1.35:
+            prev_end = float(ws[i - 1].get('end', 0)) if i > 0 else 0.0
+            cs = round(max(prev_end + 0.06, s1) if i > 0 else s1, 3)
+            ce = round(s2 - 0.02, 3)
+            if ce - cs >= 0.14:
+                cuts.append((i, cs, ce))
+                i += 2
+                continue
+        i += 1
+    return cuts
+
+
+def strip_stammers(source, ws, tmp, scene_idx):
+    """Cleanly cut duplicate AI stutter intervals from source MP4 with 20ms audio crossfade and shift word timestamps."""
+    cuts = find_stammer_cuts(ws)
+    if not cuts:
+        return source, ws
+    cur_src = Path(source)
+    cur_ws = [dict(w) for w in ws]
+    for ci, (word_ix, cs, ce) in enumerate(reversed(cuts)):
+        clean_mp4 = tmp / f'stammer-clean-{scene_idx}-{ci}.mp4'
+        fc = (
+            f'[0:v]trim=start=0:end={cs:.3f},setpts=PTS-STARTPTS[v0];'
+            f'[0:v]trim=start={ce:.3f},setpts=PTS-STARTPTS[v1];'
+            f'[v0][v1]concat=n=2:v=1:a=0[vout];'
+            f'[0:a]atrim=start=0:end={cs:.3f},asetpts=PTS-STARTPTS[a0];'
+            f'[0:a]atrim=start={ce:.3f},asetpts=PTS-STARTPTS[a1];'
+            f'[a0][a1]acrossfade=d=0.02:c1=tri:c2=tri[aout]'
+        )
+        run([
+            *FFMPEG, '-y', '-threads', '1', '-i', str(cur_src),
+            '-filter_complex', fc, '-map', '[vout]', '-map', '[aout]',
+            '-c:v', 'libx264', '-threads:v', '1', '-preset', 'superfast',
+            '-x264-params', 'rc-lookahead=2:ref=1:bframes=0:sync-lookahead=0:scenecut=0',
+            '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+            str(clean_mp4),
+        ])
+        shift = (ce - cs) + 0.02
+        cur_ws.pop(word_ix)
+        for w in cur_ws[word_ix:]:
+            w['start'] = max(0.0, round(float(w.get('start', 0)) - shift, 3))
+            w['end'] = max(w['start'] + 0.06, round(float(w.get('end', 0)) - shift, 3))
+        cur_src = clean_mp4
+    return cur_src, cur_ws
+
+
 def assign_speakers(ws, turns):
     turn_tokens = [[norm_tok(x) for x in t['text'].split() if norm_tok(x)] for t in turns]
     total_exp = sum(len(t) for t in turn_tokens) or 1
@@ -404,6 +462,7 @@ def render_showdown(spec, tmp, fonts):
                 ws = ws[:-1]
         if not ws:
             raise RuntimeError(f'Showdown Scene {i + 1}: empty transcript')
+        source, ws = strip_stammers(source, ws, tmp, i + 1)
         start = float(ws[0].get('start', 0))
         end = float(ws[-1].get('end', 0))
         raw_dur = probe_duration(source, video=True)
