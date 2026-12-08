@@ -1436,11 +1436,10 @@ Drop A or B in the comments! 👇
                 solution: "Meet TwinGenie. It builds a digital twin based on 35 personality questions, remembers your longitudinal journey, and lets you switch between Normal, Reflective, and Brutally Honest modes.",
                 cta: "Download TwinGenie on Google Play today. Link in description."
             },
-            caption: `Tired of AI that forgets you? Meet TwinGenie — your AI Digital Twin with persistent memory and 4 distinct perspectives.
-
-📲 Download free on Google Play: ${utm}
-
-#Shorts #AICompanion #DigitalTwin #TwinGenie #SelfImprovement #MentalClarity #Overthinking #AILifeCoach`,
+            caption: `Tired of ChatGPT sugarcoating or Replika flattery? Meet TwinGenie — an honest AI companion & digital twin with persistent memory.\n\n📲 Download free on Google Play: ${utm}\nWeb & iOS App: https://twingenie.app\n\n#Shorts #TwinGenie #Replika #ChatGPT #AICompanion #HonestAI #SelfImprovement`,
+            tags: ['Shorts', 'TwinGenie', 'Replika', 'Replika alternative', 'ChatGPT', 'ChatGPT alternative', 'AICompanion', 'HonestAI', 'DigitalTwin', 'MentalClarity', 'SelfImprovement'],
+            defaultLanguage: 'en',
+            defaultAudioLanguage: 'en-US',
             firstComment: `📲 Download TwinGenie on Google Play: ${utm}`
         };
     }

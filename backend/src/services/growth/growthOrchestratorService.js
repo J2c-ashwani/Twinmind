@@ -1023,9 +1023,9 @@ class GrowthOrchestratorService {
 
             logger.info(`[GROWTH ORCHESTRATOR] Instagram Scheduled: Topic="${dailyPackage.topic}", Format="${format}"`);
 
-            const igCaption = dailyPackage.facebook?.caption
-                ? dailyPackage.facebook.caption
-                : `${dailyPackage.hook || dailyPackage.topic} 🪞\n\n${dailyPackage.linkedin?.caption || ''}\n\n📲 Experience your AI Digital Twin free on Google Play. Link in bio!\n\n#TwinGenie #AICompanion #DigitalTwin #SelfReflection #MentalClarity #MindsetShift #Overthinking #PersonalGrowth #SelfAwareness`;
+            const igCaption = dailyPackage.instagram?.caption
+                || dailyPackage.facebook?.caption
+                || `${dailyPackage.hook || dailyPackage.topic} 🪞\n\n${dailyPackage.linkedin?.caption || ''}\n\n📲 Meet TwinGenie — an honest AI companion alternative to ChatGPT and Replika. Free on Google Play & twingenie.app.\n\n#TwinGenie #Replika #ChatGPT #AICompanion #SelfImprovement`;
 
             let renderedReel = null;
             let renderedCarousel = null;
@@ -1379,9 +1379,11 @@ class GrowthOrchestratorService {
             const isTalking = renderResult?.renderVersion === 'talking_reels_v1';
             const publishResult = await this.adapters.youtube.publish({
                 title: ((isTalking ? dailyPackage.youtube?.title : null) || dailyPackage.hook || dailyPackage.topic || 'When your friend stops sugarcoating it').slice(0, 95),
-                description: dailyPackage.youtube?.description || `${reelPkg.caption || dailyPackage.topic}\n\nhttps://twingenie.app/download?utm_source=youtube&utm_medium=shorts`,
+                description: dailyPackage.youtube?.description || dailyPackage.youtube?.caption || `${reelPkg.caption || dailyPackage.topic}\n\nhttps://twingenie.app/download?utm_source=youtube&utm_medium=shorts`,
                 pinnedComment: dailyPackage.youtube?.pinnedComment || null,
                 tags: dailyPackage.youtube?.tags || undefined,
+                defaultLanguage: dailyPackage.youtube?.defaultLanguage || 'en',
+                defaultAudioLanguage: dailyPackage.youtube?.defaultAudioLanguage || 'en-US',
                 categoryId: dailyPackage.youtube?.categoryId || '22',
                 videoPath: renderResult?.videoPath || renderResult?.localPath,
             });

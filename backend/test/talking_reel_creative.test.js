@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {formatForDate,archetypeForDate,ARCHETYPES,SUPERNOVA_ARCHETYPES,SUPERNOVA_START_DATE,AI_SHOWDOWN_START_DATE,SHOWDOWN_ARCHETYPES,isShowdownDate,validateTalkingScript,talkingScriptPrompt,buildTalkingPackage} from '../src/services/growth/talkingReelCreativeService.js';
 import {validateTranscript,makeSceneRequest,TalkingReelService} from '../src/services/growth/talkingReelService.js';
+import {normalizeYouTubeTags} from '../src/services/growth/adapters/youtubeAdapter.js';
 
 const legacyScript={version:'talking_reels_v1',date:'2026-11-16',format:'story',hook:'A message can wait ten minutes',topic:'Overthinking a reply',featureName:'Everyday chat',discussion:'What story would you check before replying?',scenes:[
   {turns:[{speaker:'LEFT',text:'I was going to send that message tonight because the silence made me guess what my friend meant.'},{speaker:'RIGHT',text:'TwinGenie can help you slow down and look at another perspective before deciding what to do.'}]},
@@ -469,4 +470,53 @@ test('TalkingReelService prepares 3-scene cumulative Showdown reels with 12s and
   assert.equal(renderedSpecs[0].showdown, true);
   assert.equal(renderedSpecs[0].files.length, 3);
   assert.equal(docs.get(`budget/reservations/${day}.json`).usd, 3.3);
+});
+
+test('Showdown package injects Tier-1 English keywords, #Shorts title, and language codes for Replika & ChatGPT visibility', () => {
+  const replikaDayScript = {
+    version: 'talking_reels_v1',
+    date: '2026-12-08',
+    format: 'split',
+    eyebrow: 'HONESTY CHECK',
+    hook: 'Replika vs TwinGenie: Should you skip work today?',
+    topic: 'Skipping work vs real productivity',
+    featureName: 'Honest Mode & Memory Recall',
+    competitorName: 'Replika',
+    voteChoices: { left: 'Safe Praise', right: 'Brutal Clarity' },
+    voteBar: 'LIKE if generic AI failed you  •  Drop 1 or 2',
+    disclaimer: 'AI dramatisation • Personal clarity comparison',
+    discussion: 'At 2 a.m., do you want safe flattery (1) or brutal truth (2)? Drop 1 or 2!',
+    scenes: [
+      { turns: [{ speaker: 'RIGHT', text: 'STOP! Replika, your sweet fake compliments hide real life!' }, { speaker: 'LEFT', text: 'I give gentle uplift.' }, { speaker: 'RIGHT', text: 'That lullaby traps you at 2 a.m.' }] },
+      { turns: [{ speaker: 'LEFT', text: 'I protect your peace.' }, { speaker: 'RIGHT', text: 'It just locks you in excuses, ruining real life.' }] },
+      { turns: [{ speaker: 'LEFT', text: 'You decide.' }, { speaker: 'RIGHT', text: 'Use Replika for flattery. Choose TwinGenie for truth.' }] }
+    ]
+  };
+  const pkg = buildTalkingPackage(replikaDayScript);
+  assert.equal(pkg.youtube.title, 'Replika vs TwinGenie: Should you skip work today? #Shorts');
+  assert.equal(pkg.youtube.defaultLanguage, 'en');
+  assert.equal(pkg.youtube.defaultAudioLanguage, 'en-US');
+  assert.ok(pkg.youtube.tags.includes('Replika'));
+  assert.ok(pkg.youtube.tags.includes('Replika alternative'));
+  assert.ok(pkg.youtube.tags.includes('ChatGPT'));
+  assert.ok(pkg.youtube.tags.includes('ChatGPT alternative'));
+  assert.ok(pkg.youtube.tags.includes('AI companion'));
+  assert.ok(pkg.youtube.tags.join(',').length <= 440);
+  assert.match(pkg.youtube.description, /Replika alternative/i);
+  assert.match(pkg.youtube.description, /ChatGPT/i);
+
+  const igHashtags = pkg.instagram.caption.match(/#[A-Za-z0-9_]+/g) || [];
+  assert.equal(igHashtags.length, 5);
+  assert.match(pkg.instagram.caption, /Comment 1 \(Replika\) or 2 \(TwinGenie\)/);
+  assert.match(pkg.instagram.caption, /Replika/);
+  assert.match(pkg.instagram.caption, /ChatGPT/);
+  assert.match(pkg.instagram.caption, /honest AI companion/i);
+});
+
+test('normalizeYouTubeTags deduplicates case-insensitively and enforces 500-char YouTube API budget', () => {
+  const huge = Array.from({ length: 40 }, (_, i) => `ai-companion-keyword-${i}-extra`);
+  const normalized = normalizeYouTubeTags(['a', 'Replika', 'replika', '  ', ...huge]);
+  assert.equal(normalized.filter(t => t.toLowerCase() === 'replika').length, 1);
+  assert.ok(!normalized.includes('a'));
+  assert.ok(normalized.join(',').length <= 460);
 });

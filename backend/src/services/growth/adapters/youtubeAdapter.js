@@ -10,6 +10,42 @@ import logger from '../../../config/logger.js';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const YOUTUBE_UPLOAD_URL = 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status';
 
+const DEFAULT_YOUTUBE_TAGS = [
+    'Shorts',
+    'TwinGenie',
+    'Replika',
+    'Replika alternative',
+    'ChatGPT',
+    'ChatGPT alternative',
+    'AICompanion',
+    'HonestAI',
+    'DigitalTwin',
+    'SelfImprovement',
+    'MentalClarity',
+    'Overthinking'
+];
+
+export function normalizeYouTubeTags(tags, maxTotalChars = 460) {
+    const source = Array.isArray(tags) && tags.length > 0 ? tags : DEFAULT_YOUTUBE_TAGS;
+    const seen = new Set();
+    const out = [];
+    let totalChars = 0;
+
+    for (const raw of source) {
+        const tag = String(raw || '').replace(/[\r\n,]+/g, ' ').trim();
+        if (tag.length < 2 || tag.length > 100) continue;
+        const key = tag.toLowerCase();
+        if (seen.has(key)) continue;
+        const addedLen = tag.length + (out.length > 0 ? 1 : 0);
+        if (totalChars + addedLen > maxTotalChars) break;
+        seen.add(key);
+        out.push(tag);
+        totalChars += addedLen;
+    }
+
+    return out.length > 0 ? out : [...DEFAULT_YOUTUBE_TAGS];
+}
+
 class YouTubeAdapter {
     constructor() {
         this.platform = 'youtube';
@@ -118,10 +154,10 @@ class YouTubeAdapter {
                 snippet: {
                     title: postData.title.slice(0, 100),
                     description: postData.description,
-                    tags: Array.isArray(postData.tags) && postData.tags.length > 0
-                        ? postData.tags
-                        : ['Shorts', 'Relatable', 'Overthinking', 'Relationships', 'Storytime', 'SelfAwareness', 'TwinGenie'],
-                    categoryId: postData.categoryId || '22' // People & Blogs — everyday relatable audience
+                    tags: normalizeYouTubeTags(postData.tags),
+                    categoryId: postData.categoryId || '22', // People & Blogs — everyday relatable audience
+                    defaultLanguage: postData.defaultLanguage || 'en',
+                    defaultAudioLanguage: postData.defaultAudioLanguage || 'en-US'
                 },
                 status: {
                     privacyStatus: 'public',

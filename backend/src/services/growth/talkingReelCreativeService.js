@@ -484,6 +484,37 @@ Avoid repeating recent story topics: ${JSON.stringify(recentTopics.slice(0,45))}
 ${evidence ? `Comparison evidence ID ${evidence.id}: ${JSON.stringify(evidence)}. Read EACH excerpt verbatim once with source on that turn; do not omit setup context from captions.` : 'No competitor evidence supplied: never name ChatGPT, Replika, Character.ai, or any other AI brand.'}`;
 }
 
+function fitYouTubeTags(candidates, maxChars = 440) {
+  const seen = new Set();
+  const out = [];
+  let used = 0;
+  for (const raw of candidates) {
+    const clean = String(raw || '').replace(/[\r\n,]+/g, ' ').trim();
+    if (clean.length < 2 || clean.length > 100) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    const nextUsed = used + clean.length + (out.length > 0 ? 1 : 0);
+    if (nextUsed > maxChars) break;
+    seen.add(key);
+    out.push(clean);
+    used = nextUsed;
+  }
+  return out;
+}
+
+function buildShowdownHashtags(compTag, limit = 5) {
+  const tags = [
+    'TwinGenie',
+    compTag,
+    compTag.toLowerCase() !== 'replika' ? 'Replika' : null,
+    compTag.toLowerCase() !== 'chatgpt' ? 'ChatGPT' : null,
+    'AICompanion',
+    'SelfImprovement',
+    'MentalClarity',
+  ].filter(Boolean);
+  return tags.slice(0, limit).map(t => `#${t}`).join(' ');
+}
+
 export function buildTalkingPackage(script, options={}) {
   const turns=script.scenes.flatMap(s=>s.turns),question=turns[0].text;
   const direct=turns.find(t=>t.source==='twingenie')?.text || turns.at(-1).text;
@@ -492,20 +523,24 @@ export function buildTalkingPackage(script, options={}) {
   const link=n=>`https://www.twingenie.app/download?utm_source=${n}&utm_medium=organic&utm_campaign=talking_${script.date}_${script.format}`;
   const playStoreLink = link('youtube_shorts');
   const dow = dateObject(script.date).getUTCDay();
-  const compTag = String(script.competitorName || 'ChatGPT').replace(/[^a-zA-Z0-9]/g, '');
+  const compLabel = String(script.competitorName || 'ChatGPT').trim() || 'ChatGPT';
+  const compTag = compLabel.replace(/[^a-zA-Z0-9]/g, '') || 'ChatGPT';
   const isIndiaParentDay = isSupernovaDate(script.date) && [5, 6].includes(dow);
   const isIndiaYouthDay = isSupernovaDate(script.date) && [2, 3].includes(dow);
+  // Keep Instagram to ~5 hyper-relevant hashtags; rely on natural English SEO prose for US/UK/AU/CA/EU discovery
   const igTags = showdown
-    ? `#TwinGenie #${compTag} #AI #SelfImprovement #RealTalk`
+    ? buildShowdownHashtags(compTag, 5)
     : isIndiaParentDay
       ? '#RelatableIndia #IndianParents #FamilyDrama #Overthinking #TwinGenie'
       : isIndiaYouthDay
         ? '#RelatableIndia #LateNightThoughts #Overthinking #Storytime #TwinGenie'
-        : '#relatable #overthinking #relationships #mindset #TwinGenie';
+        : '#TwinGenie #AICompanion #Replika #ChatGPT #SelfImprovement';
   const igLead = `${script.discussion}`;
+  const showdownCaption = `${igLead}\n\nComment 1 (${compLabel}) or 2 (TwinGenie) — yes-man comfort or real accountability?\nSearch "TwinGenie" on Google Play Store (or try twingenie.app on iOS & Web).\n\nFor anyone tired of ChatGPT sugarcoating or Replika flattery — meet an honest AI companion with real memory built for personal growth and mental clarity.\n\n${limits}\n${igTags}`;
   const caption=script.captions?.instagram || (showdown
-    ? `${igLead}\n\nSearch "TwinGenie" on Google Play Store (or try twingenie.app).\nComment 1 (${script.competitorName || 'ChatGPT'}) or 2 (TwinGenie)!\n\n${limits}\n${igTags}`
+    ? showdownCaption
     : `${igLead}\n\n(Wait for the twist at the end 👀)\nDownload TwinGenie on Google Play — link in bio. On iPhone? Comment iOS or visit twingenie.app.\n\n${limits}\n${igTags}`);
+  const fbCaption=script.captions?.facebook || caption;
   const linkedinFormat=getLinkedInFormat(dateObject(script.date));
   const slides=[
     {type:'cover',title:script.hook,subtitle:script.topic,tag:script.featureName.toUpperCase(),takeaways:[question,direct,script.discussion]},
@@ -521,15 +556,43 @@ export function buildTalkingPackage(script, options={}) {
         : `${script.hook}\n\n“${question}”\n“${direct}”\n\n${script.discussion}\n\n#SelfAwareness #TwinGenie`
   );
   const ytTags = showdown
-    ? ['Shorts', 'TwinGenie', compTag, 'AI', 'SelfAwareness', 'RealTalk', 'Productivity']
+    ? fitYouTubeTags([
+        'Shorts',
+        'TwinGenie',
+        compTag,
+        compLabel !== compTag ? compLabel : null,
+        'Replika',
+        'Replika AI',
+        'Replika alternative',
+        'Replika app',
+        'ChatGPT',
+        'ChatGPT alternative',
+        'ChatGPT advice',
+        'Character AI',
+        'AI companion',
+        'AI chatbot',
+        'honest AI',
+        'AI life coach',
+        'digital twin',
+        'self improvement',
+        'mental clarity',
+        'overthinking',
+        'relationship advice',
+        'accountability',
+        'personal growth'
+      ])
     : isIndiaParentDay
-      ? ['Shorts', 'RelatableIndia', 'IndianParents', 'FamilyDrama', 'Overthinking', 'Storytime', 'TwinGenie']
+      ? fitYouTubeTags(['Shorts', 'RelatableIndia', 'IndianParents', 'FamilyDrama', 'Overthinking', 'Storytime', 'TwinGenie', 'AICompanion', 'SelfImprovement'])
       : isIndiaYouthDay
-        ? ['Shorts', 'RelatableIndia', 'HostelLife', 'LateNightThoughts', 'Overthinking', 'Storytime', 'TwinGenie']
-        : ['Shorts', 'Relatable', 'Overthinking', 'Relationships', 'Storytime', 'SelfAwareness', 'TwinGenie'];
+        ? fitYouTubeTags(['Shorts', 'RelatableIndia', 'HostelLife', 'LateNightThoughts', 'Overthinking', 'Storytime', 'TwinGenie', 'AICompanion', 'SelfImprovement'])
+        : fitYouTubeTags(['Shorts', 'TwinGenie', 'Replika', 'ChatGPT', 'Replika alternative', 'AICompanion', 'HonestAI', 'Overthinking', 'RelationshipAdvice', 'MentalClarity', 'SelfImprovement', 'Storytime']);
+  const ytShowdownHashLine = `#Shorts ${buildShowdownHashtags(compTag, 6)}`;
   const ytDescription = showdown
-    ? `${script.discussion}\n\nComment 1 (${script.competitorName || 'ChatGPT'}) or 2 (TwinGenie) & LIKE if generic AI ever left you stuck.\nSearch "TwinGenie" on Play Store: ${playStoreLink}\nWeb App: https://twingenie.app\n\n${limits}\n\n${ytTags.slice(0, 6).map(t => `#${t}`).join(' ')}`
-    : `${script.discussion} Drop your take below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}\n(On iPhone? Try it on twingenie.app)\n\n${limits}\n\n${ytTags.slice(0, 5).map(t => `#${t}`).join(' ')}`;
+    ? `${script.discussion}\n\nComment 1 (${compLabel}) or 2 (TwinGenie) & LIKE if generic AI ever left you stuck.\nSearch "TwinGenie" on Play Store: ${playStoreLink}\nWeb & iOS App: https://twingenie.app\n\nLooking for a Replika alternative, ChatGPT companion alternative, or an honest AI friend that remembers your patterns instead of just flattering you? TwinGenie combines your personality profile and memory for straight real-life accountability.\n\n${limits}\n\n${ytShowdownHashLine}`
+    : `${script.discussion} Drop your take below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}\n(On iPhone? Try it on twingenie.app)\n\n${limits}\n\n${ytTags.slice(0, 6).map(t => `#${t.replace(/\s+/g, '')}`).join(' ')}`;
+  const defaultYtTitle = showdown && !/#shorts/i.test(script.hook) && script.hook.length <= 87
+    ? `${script.hook} #Shorts`
+    : script.hook;
   const creative={...script};
   return {
     topic:script.topic,
@@ -546,16 +609,18 @@ export function buildTalkingPackage(script, options={}) {
     includeCaptionLink:false,
     chatDialogue:{userDilemma:question,twinModeReply:direct},
     linkedin:{title:script.hook,caption:linkedinCaption,slides,format:linkedinFormat,contentVersion:'linkedin_talking_v1'},
-    facebook:{title:script.hook,caption,slides,creative,firstComment:null},
+    facebook:{title:script.hook,caption:fbCaption,slides,creative,firstComment:null},
     instagram:{caption,creative,firstComment:null},
     threads:{text:script.captions?.threads || `${script.hook}\n\n${script.discussion}`},
     youtube:{
-      title:script.captions?.youtubeTitle || script.hook,
+      title:script.captions?.youtubeTitle || defaultYtTitle,
       description:script.captions?.youtube || ytDescription,
       pinnedComment:showdown
         ? `${script.discussion} Vote 1 or 2 below — & search "TwinGenie" on Play Store: ${playStoreLink}`
         : `${script.discussion} Drop your side below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}`,
       tags:ytTags,
+      defaultLanguage:'en',
+      defaultAudioLanguage:'en-US',
       categoryId:showdown ? '28' : '22',
       creative
     }
