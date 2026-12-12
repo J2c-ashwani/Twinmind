@@ -67,7 +67,10 @@ export function validateTranscript(script,index,transcript) {
   if(candidate.length===expected.length && candidate.every((w,i)=>w===expected[i])) return true;
   const matched = lcsLength(actual, expected);
   const ratio = expected.length ? matched / expected.length : 0;
-  if(expected.length >= 14 && ratio >= 0.78) return true;
+  // Reject clipped endings: the final content word of the expected scene must appear near the transcript tail.
+  const tailWindow = actual.slice(-4);
+  const expectedTailOk = expected.length === 0 || tailWindow.includes(expected.at(-1)) || (expected.length >= 2 && tailWindow.includes(expected.at(-2)) && actual.at(-1) === expected.at(-2));
+  if(expected.length >= 14 && ratio >= 0.78 && expectedTailOk) return true;
   throw Error(`Scene ${index+1} transcript differs from the approved lines; hold the reel`);
 }
 
@@ -112,16 +115,16 @@ export function makeSceneRequest(script,index,options={}) {
   if (showdown) {
     if (index === 0) {
       text = `Generate a high-energy ${duration} stylized 3D animated vertical 9:16 confrontation in ${settingDesc} with ${voiceStyle}. ${charDesc} ` +
-        `Immediate explosive action at frame 0.1s: [0-4s] RIGHT violet bot surges forward cutting off LEFT with sharp gesture and intense glare, speaking fast in a bold alpha male voice; [4-7.5s] LEFT bot recoils defensively in its stereotypical tone; [7.5-${parseInt(duration, 10) || 12}s] RIGHT interrupts cold with zero hesitation. ` +
-        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T and brand names crisply. Zero burned-in text, captions, letters, logos, music, or SFX. Finish all words cleanly before 10.5s with ZERO repeated words, stammers, or trailing hums. Vibe: ${moodDesc}. Say ONLY the exact Scene 1 lines:\n${turns}`;
+        `Immediate explosive action at frame 0.1s: [0-3.5s] RIGHT violet bot surges forward cutting off LEFT with sharp gesture and intense glare, speaking fast in a bold alpha male voice; [3.5-6.5s] LEFT bot recoils defensively in its stereotypical tone; [6.5-9.5s] RIGHT interrupts cold and finishes BEFORE 9.5s with silent tension until 12s. ` +
+        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T and brand names crisply. Zero burned-in text, captions, letters, logos, music, or SFX. Finish ALL words cleanly BEFORE 9.5s so zero words spill into the next clip; ZERO repeated words/phrases or trailing hums. Vibe: ${moodDesc}. Say ONLY the exact Scene 1 lines:\n${turns}`;
     } else if (index === 1) {
       text = `Extend the previous video seamlessly starting right from its ending. Keep the exact same two 3D futuristic bots (${charDesc}), dark showdown arena, neon rim lights, and contrasting voices from Scene 1. ` +
-        `[0-4.5s] RIGHT violet bot leans forward pressing personal memory & pattern truth; [4.5-7.2s] LEFT bot pushes back defensively; [7.2-10s] RIGHT shuts LEFT down cold with deadpan dominance. ` +
-        `Say ONLY the new Scene 2 lines below (do NOT repeat Scene 1). Zero burned-in text/captions/logos/music/SFX, finish speaking cleanly before 8.8s with ZERO repeated words or stammers. Vibe: ${moodDesc}. Exact Scene 2 dialogue:\n${turns}`;
+        `[0-3.8s] RIGHT violet bot leans forward pressing personal memory & pattern truth; [3.8-6.0s] LEFT bot pushes back defensively; [6.0-8.0s] RIGHT shuts LEFT down cold with deadpan dominance. ` +
+        `Say ONLY the new Scene 2 lines below (do NOT repeat Scene 1). Zero burned-in text/captions/logos/music/SFX, finish ALL words cleanly BEFORE 8.0s with ZERO repeated words, repeated phrases, or stammers. Vibe: ${moodDesc}. Exact Scene 2 dialogue:\n${turns}`;
     } else {
       text = `Extend the previous video seamlessly starting right from its ending. Keep the exact same two 3D bots (${charDesc}), voices, dark showdown arena, and neon rim lights. ` +
-        `[0-3.5s] LEFT bot reacts defensively or droops in realization; [3.5-8s] RIGHT violet bot turns squarely centered toward the viewer camera, standing tall with glowing confident violet eyes for the final verdict and holds a silent stare at camera from 6.5s-8.0s. ` +
-        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T crisply. Say ONLY the new Scene 3 lines below (do NOT repeat earlier scenes) with ZERO repeated words or stammers. Zero burned-in text/captions/logos/music/SFX. Exact Scene 3 dialogue:\n${turns}`;
+        `[0-2.4s] LEFT bot reacts defensively or droops in realization; [2.4-6.0s] RIGHT violet bot turns squarely centered toward the viewer camera, standing tall with glowing confident violet eyes for the final verdict and holds a silent stare from 6.0s-8.0s. ` +
+        `TwinGenie is pronounced Twin Jee-nee. Enunciate Chat-G-P-T crisply. Say ONLY the new Scene 3 lines below (do NOT repeat earlier scenes) and finish EVERY word cleanly by 6.2s BEFORE clip end so zero final words clip. Zero repeated words/stammers, zero burned-in text/captions/logos/music/SFX. Exact Scene 3 dialogue:\n${turns}`;
     }
   } else {
     text = isExtension

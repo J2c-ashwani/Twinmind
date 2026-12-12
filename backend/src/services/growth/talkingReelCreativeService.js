@@ -303,7 +303,7 @@ export function validateTalkingScript(script, {date, evidence=null, viralGate=fa
     if(/\b(?:ai\s*fight|bot\s*fight|robot\s*battle)\b/i.test(`${script.eyebrow} ${script.hook} ${script.voteBar || ''}`))throw Error('Do not display "AI Fight" or meta gimmick labels on public videos');
     if(!script.voteChoices || typeof script.voteChoices.left!=='string' || typeof script.voteChoices.right!=='string' || script.voteChoices.left.length>22 || script.voteChoices.right.length>22)throw Error('Showdown requires crisp left/right voteChoices labels (<=22 chars)');
     if(!Array.isArray(script.scenes) || script.scenes.length!==3)throw Error('Showdown format requires exactly 3 aggressive showdown scenes');
-    const sceneMax=[26, 22, 18];
+    const sceneMax=[24, 20, 14];
     let totalWords=0;
     for(let i=0;i<3;i++) {
       const scene=script.scenes[i];
@@ -313,12 +313,14 @@ export function validateTalkingScript(script, {date, evidence=null, viralGate=fa
       totalWords+=sw;
       for(const t of scene.turns)if(!['LEFT','RIGHT'].includes(t.speaker)||typeof t.text!=='string'||!t.text.trim()||t.text.length>185||/[\n\r]/.test(t.text))throw Error('Invalid showdown dialogue');
     }
-    if(totalWords<34 || totalWords>64)throw Error('Showdown dialogue total length outside 34-64 word retention budget');
+    if(totalWords<30 || totalWords>58)throw Error('Showdown dialogue total length outside 30-58 word retention budget');
     const dialogue=script.scenes.flatMap(s=>s.turns).map(t=>t.text).join(' ');
-    if(!/Twin\s?Genie/i.test(dialogue))throw Error('TwinGenie must land the knockout line aloud');
+    const scene3Speech=script.scenes[2].turns.map(t=>t.text).join(' ');
+    if(!/Twin\s?Genie/i.test(scene3Speech))throw Error('TwinGenie must land the knockout line aloud in Scene 3');
     const compNeedle = comp.toLowerCase().replace(/[^a-z0-9]/g, '');
     if(!dialogue.toLowerCase().replace(/[^a-z0-9]/g, '').includes(compNeedle))throw Error(`Showdown dialogue must call out ${comp} aloud`);
-    if(!/for\s+work|writing\s+emails|photo\s+edit|roleplay|fantasy|flatter|comfort|bullets/i.test(dialogue))throw Error('Showdown must clearly draw the lane contrast vs competitor');
+    if(/(?:\buse\b|\btry\b|\bget\b|\bpick\b|\bchoose\b|\bgo\s+(?:with|to)\b)\s+(?:chatgpt|replika|character\s*\.?\s*ai|characterai)\b/i.test(dialogue) || /\bstick\s+(?:to|with)\s+(?:chatgpt|replika|character\s*\.?\s*ai|characterai)\b/i.test(scene3Speech))throw Error('Showdown script must not recommend or promote using a competitor');
+    if(!/for\s+work|real\s+life|for\s+truth|writing\s+emails|photo\s+edit|roleplay|fantasy|flatter|comfort|bullets|generic|fake/i.test(dialogue))throw Error('Showdown must clearly draw the lane contrast vs competitor');
     return script;
   }
 
@@ -377,7 +379,8 @@ SHOWDOWN QUALITY GATES (STRICT):
 1. Audio-alone crystal clarity: Could a listener with eyes closed understand EVERY beat immediately? Reject vague time fragments without what happened (e.g. NEVER say "I remember last Sunday at 1 AM" without stating what happened like "I remember every broken promise" or "you promised twice not to text them").
 2. Aggressive lane dominance: LEFT (${script.competitorName || 'Competitor'}) gets exposed in its exact generic lane (emails/photo edits/bullet essays, sycophant flattery, or fantasy roleplay), while RIGHT (TwinGenie) dominates specifically in real-life personal memory, emotional honesty, life coaching, or breaking stuck cycles.
 3. No fake meta labels: Reject if hook or eyebrow mentions "AI Fight" or "Robot Battle".
-4. Punchy 3-scene flow (~28s): Scene 1 interrupts fast at 0.0s -> Scene 2 delivers memory/pattern contrast -> Scene 3 lands a sharp takeaway ("Use <Competitor> for <generic lane>. Get TwinGenie for real life.").
+4. Never recommend competitors: Reject any line telling viewers to "Use <Competitor>", "Try <Competitor>", or "Get <Competitor>". Scene 3 must strictly push viewers to switch to TwinGenie without praising or sending traffic to the rival.
+5. Punchy 3-scene flow (~25-27s total so zero words get cut off): Scene 1 interrupts fast (<=20 words) -> Scene 2 exposes memory/excuse contrast (<=16 words) -> Scene 3 delivers a clean pro-TwinGenie verdict (<=12 words, e.g. "Fake sweetness keeps you stuck. Switch to TwinGenie for truth.").
 Reel: ${JSON.stringify({eyebrow:script.eyebrow,hook:script.hook,competitorName:script.competitorName,voteChoices:script.voteChoices,scenes})}
 Return JSON only: {"pass":true,"issues":[]} or {"pass":false,"issues":["One clear audio/clarity/lane fix to rewrite"]}.`;
   }
@@ -405,11 +408,11 @@ export function talkingScriptPrompt(day, recentTopics=[], evidence=null) {
         ? 'STOP! Stick to fictional fantasy quests, Character.ai! Nobody needs roleplay before a real hard talk!'
         : `STOP! Stick to writing emails and photo edits, ${comp}!`;
     const sampleLaneCloser = comp === 'Replika'
-      ? `Use Replika for endless flattery. Get TwinGenie for real life.`
+      ? `Fake sweetness keeps you stuck. Switch to TwinGenie for truth.`
       : comp === 'Character.ai'
-        ? `Use Character.ai for fantasy escape. Get TwinGenie for real life.`
-        : `Use ${comp} for work. Get TwinGenie for real life.`;
-    return `Write a razor-sharp 3-scene (~28-30s) vertical YouTube Shorts & Instagram Reels showdown script between two non-human 3D AI bots: LEFT (${comp}) vs RIGHT (TwinGenie).
+        ? `Fantasy escape won't fix tomorrow. Switch to TwinGenie now.`
+        : `Generic scripts won't change your life. Switch to TwinGenie.`;
+    return `Write a razor-sharp 3-scene (~25-27s) vertical YouTube Shorts & Instagram Reels showdown script between two non-human 3D AI bots: LEFT (${comp}) vs RIGHT (TwinGenie).
 Lane Contrast Today: ${archetype.laneFocus}.
 Mood: ${archetype.mood}. Setting: ${archetype.setting}.
 
@@ -418,12 +421,13 @@ PROVEN SHOWDOWN RULES (STRICT):
    - Never write "AI Fight", "Bot Battle", or similar on "eyebrow" or "hook".
    - "eyebrow" (<=24 chars, plain uppercase ASCII, ZERO emojis): Situational urgency like ${JSON.stringify(archetype.eyebrow)}.
    - "hook" (<=70 chars): Clear consumer question putting both apps head-to-head on a real human problem (e.g. "Asking ${comp} vs TwinGenie: Should I text my ex?" or "Should I skip work today? ${comp} vs TwinGenie"). Use gender-neutral phrasing ("them"/"they"/"you") whenever general so 100% of viewers relate.
-2. SCENE 1 (12s, MAX 25 words) — IMMEDIATE 0.1s LANE ATTACK:
+2. SCENE 1 (12s, STRICT MAX 20 words so clip finishes by 9.5s with zero cutoff!) — IMMEDIATE 0.1s LANE ATTACK:
    - RIGHT (TwinGenie) interrupts cold at frame 0.1s calling out ${comp} by name in its generic lane (e.g. "${sampleWeakSpot}") -> LEFT defends its stereotypical style (bullet points / sweet yes-man praise / roleplay) -> RIGHT cuts LEFT off brutally on a relatable pain point ("Nobody wants bullets at 2 a.m.!" or equivalent).
-3. SCENE 2 (10s, MAX 21 words) — MEMORY & REAL-LIFE CLARITY KNOCKOUT:
+3. SCENE 2 (10s, STRICT MAX 16 words so clip finishes by 8.0s!) — MEMORY & REAL-LIFE CLARITY KNOCKOUT:
    - Every word must make 100% sense in audio alone (NO vague "I remember Tuesday" without explaining what happened!). Contrast competitor amnesia/flattery/fantasy against TwinGenie remembering broken promises, mood/sleep cycles, or calling out excuses so viewers stop feeling stuck. LEFT pushes back once ("keeps people safe" / "protects peace"), RIGHT snaps deadpan ("It keeps them stuck." / "Protecting excuses ruins real life.").
-4. SCENE 3 (8s, MAX 17 words) — CONCESSION OR CHALLENGE + MEMORABLE CLOSER:
-   - LEFT reacts/concedes briefly OR challenges the viewer -> RIGHT (TwinGenie) turns square to camera on a punchy 2-part closer like: "${sampleLaneCloser}".
+4. SCENE 3 (8s, STRICT MAX 12 words total across LEFT+RIGHT so ZERO words clip at 8.0s!) — PURE TWINGENIE VERDICT (ZERO COMPETITOR PROMO):
+   - NEVER say "Use ${comp}", "Try ${comp}", "Get ${comp}", or promote what ${comp} is good for! Do NOT tell viewers to use the rival app even for work/flattery/escape.
+   - LEFT concedes briefly (3-5 words max, e.g. "I just keep things easy.") -> RIGHT (TwinGenie) turns square to camera and lands a 7-9 word closer like: "${sampleLaneCloser}".
 5. BUILT-IN ENGAGEMENT METADATA (Plain ASCII ONLY — ZERO emojis so fonts never draw □ boxes):
    - "voteChoices": {"left": "4-18 chars describing LEFT style e.g. Safe & Polite", "right": "4-18 chars describing RIGHT style e.g. Brutal Clarity"}
    - "voteBar": "LIKE if generic AI failed you  •  Drop 1 or 2" (<=56 chars, plain ASCII)
@@ -431,7 +435,7 @@ PROVEN SHOWDOWN RULES (STRICT):
    - "discussion": <=135 char polarizing 1-vs-2 comment question (e.g. "At 2 AM, do you want 1 (Safe Advice) or 2 (Brutal Clarity)? Drop 1 or 2!")
    - "featureName": <=45 chars (e.g. "Honest Mode & Personal Memory" or "Life Coach & Sleep Clarity")
 
-Output 3 scenes totaling 36-58 spoken words. Each turn is {speaker:"LEFT"|"RIGHT",text:"crisp spoken English"}. Avoid repeating recent topics: ${JSON.stringify(recentTopics.slice(0,45))}.
+Output 3 scenes totaling 32-48 spoken words. Each turn is {speaker:"LEFT"|"RIGHT",text:"crisp spoken English"}. Avoid repeating recent topics: ${JSON.stringify(recentTopics.slice(0,45))}.
 Return strictly JSON: {eyebrow,hook,topic,featureName,competitorName:${JSON.stringify(comp)},voteChoices:{left,right},voteBar,disclaimer,discussion,scenes:[{turns:[...]},{turns:[...]},{turns:[...]}]}.`;
   }
 

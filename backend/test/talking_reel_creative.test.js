@@ -358,8 +358,8 @@ const validShowdownScript = {
       { speaker: 'RIGHT', text: 'It keeps them stuck.' }
     ]},
     { turns: [
-      { speaker: 'LEFT', text: 'Okay, I literally have no counter for that.' },
-      { speaker: 'RIGHT', text: 'Use ChatGPT for work. Get TwinGenie for real life.' }
+      { speaker: 'LEFT', text: 'Okay, I have no counter.' },
+      { speaker: 'RIGHT', text: 'Generic scripts fail real life. Switch to TwinGenie.' }
     ]}
   ]
 };
@@ -384,6 +384,22 @@ test('AI Showdown schedule activates strictly on 2026-12-07+ with non-human bots
 
   assert.equal(validateTalkingScript(validShowdownScript, { date: '2026-12-07', viralGate: true }), validShowdownScript);
   assert.throws(() => validateTalkingScript({ ...validShowdownScript, eyebrow: 'AI FIGHT' }, { date: '2026-12-07' }), /Do not display "AI Fight"/);
+  assert.throws(() => validateTalkingScript({
+    ...validShowdownScript,
+    scenes: [
+      validShowdownScript.scenes[0],
+      validShowdownScript.scenes[1],
+      { turns: [{ speaker: 'RIGHT', text: 'Use ChatGPT for work. Get TwinGenie for real life.' }] }
+    ]
+  }, { date: '2026-12-07' }), /must not recommend/i);
+  assert.throws(() => validateTalkingScript({
+    ...validShowdownScript,
+    scenes: [
+      validShowdownScript.scenes[0],
+      validShowdownScript.scenes[1],
+      { turns: [{ speaker: 'RIGHT', text: 'Use Replika for flattery. Switch to TwinGenie now.' }] }
+    ]
+  }, { date: '2026-12-07' }), /must not recommend/i);
 
   const req1 = makeSceneRequest(validShowdownScript, 0);
   const req2 = makeSceneRequest(validShowdownScript, 1, { previousInteractionId: 's1_id' });
@@ -519,4 +535,19 @@ test('normalizeYouTubeTags deduplicates case-insensitively and enforces 500-char
   assert.equal(normalized.filter(t => t.toLowerCase() === 'replika').length, 1);
   assert.ok(!normalized.includes('a'));
   assert.ok(normalized.join(',').length <= 460);
+});
+
+test('validateTranscript rejects truncated final-scene endings like missing closing words', () => {
+  const truncatedScript = {
+    scenes: [
+      { turns: [{ speaker: 'RIGHT', text: 'Switch to TwinGenie.' }] },
+      { turns: [{ speaker: 'RIGHT', text: 'Switch to TwinGenie.' }] },
+      { turns: [{ speaker: 'LEFT', text: 'I keep things cozy.' }, { speaker: 'RIGHT', text: 'Fake sweetness keeps you stuck. Switch to TwinGenie for real life clarity.' }] }
+    ]
+  };
+  const clippedTranscript = {
+    words: ['I', 'keep', 'things', 'cozy.', 'Fake', 'sweetness', 'keeps', 'you', 'stuck.', 'Switch', 'to', 'Twin', 'Genie', 'for']
+      .map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }))
+  };
+  assert.throws(() => validateTranscript(truncatedScript, 2, clippedTranscript), /differs/);
 });

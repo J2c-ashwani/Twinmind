@@ -78,11 +78,15 @@ function sourceLookups(day) {
 }
 
 function storageStatus(error) {
-    return String(error?.statusCode || error?.status || '');
+    return String(error?.statusCode || error?.status || error?.originalError?.status || '');
+}
+function isMissingObjectError(error) {
+    const code = storageStatus(error);
+    return code === '404' || code === '400' || /not found|does not exist/i.test(error?.message || '');
 }
 async function objectAt(path) {
     const { data, error } = await storage().download(path);
-    if (error && (storageStatus(error) === '404' || /not found|does not exist/i.test(error.message))) return null;
+    if (error && isMissingObjectError(error)) return null;
     if (error) throw error;
     return JSON.parse(await data.text());
 }

@@ -183,24 +183,87 @@ INTENTIONAL_REPEATS = frozenset({'very', 'really', 'many', 'much', 'more', 'wait
 
 
 def find_stammer_cuts(ws):
-    """Find back-to-back duplicate content-word stutters (e.g. 'ruining, ruining') to jump-cut out."""
+    """Find single/multi-word repeats (e.g. 'ruining, ruining' or 'keep emotions safe. Keep emotions safe.') and stutter-restart clauses."""
+    toks = [norm_tok(w.get('word') or w.get('text')) for w in ws]
     cuts = []
     i = 0
     while i < len(ws) - 1:
-        t1 = norm_tok(ws[i].get('word') or ws[i].get('text'))
-        t2 = norm_tok(ws[i + 1].get('word') or ws[i + 1].get('text'))
-        s1, e1 = float(ws[i].get('start', 0)), float(ws[i].get('end', 0))
-        s2 = float(ws[i + 1].get('start', 0))
-        if len(t1) >= 4 and t1 == t2 and t1 not in INTENTIONAL_REPEATS and (s2 - e1) < 0.45 and (s2 - s1) <= 1.35:
-            prev_end = float(ws[i - 1].get('end', 0)) if i > 0 else 0.0
-            cs = round(max(prev_end + 0.06, s1) if i > 0 else s1, 3)
-            ce = round(s2 - 0.02, 3)
-            if ce - cs >= 0.14:
-                cuts.append((i, cs, ce))
-                i += 2
+        matched_span = None
+        for span in range(min(5, (len(ws) - i) // 2), 0, -1):
+            first_seg = toks[i:i + span]
+            second_seg = toks[i + span:i + 2 * span]
+            if not all(first_seg) or first_seg != second_seg:
                 continue
+            if span == 1 and (len(first_seg[0]) < 3 or first_seg[0] in INTENTIONAL_REPEATS):
+                continue
+            s1, e1 = float(ws[i].get('start', 0)), float(ws[i + span - 1].get('end', 0))
+            s2, e2 = float(ws[i + span].get('start', 0)), float(ws[i + 2 * span - 1].get('end', 0))
+            if (s2 - e1) < 0.70 and (e2 - s1) <= 3.6:
+                if i + 2 * span == len(ws) and span >= 2:
+                    # Trailing end-of-clip duplicate (e.g. 'Keep emotions safe.' repeated at end): cut the trailing copy cleanly.
+                    cs = round(max(e1 + 0.02, float(ws[i + span - 1].get('start', 0)) + 0.25 if s2 < e1 else s2), 3)
+                    ce = round(e2 + 0.25, 3)
+                    rm_start, rm_count = i + span, span
+                else:
+                    prev_end = float(ws[i - 1].get('end', 0)) if i > 0 else 0.0
+                    cs = round(max(prev_end + 0.05, s1) if i > 0 else s1, 3)
+                    ce = round(s2 - 0.02, 3)
+                    rm_start, rm_count = i, span
+                if ce - cs >= 0.14:
+                    matched_span = (rm_start, rm_count, cs, ce, i + 2 * span)
+                    break
+        if matched_span:
+            rm_start, rm_count, cs, ce, next_i = matched_span
+            cuts.append((rm_start, rm_count, cs, ce))
+            i = next_i
+            continue
+
+        # Near-duplicate clause restart: e.g. 'You missed the deadline and blamed fatigue.' -> 'You were blamed fatigue.'
+        found_restart = False
+        for k in range(i + 3, min(len(ws) - 2, i + 10)):
+            if not toks[i] or toks[k] != toks[i]:
+                continue
+            shared_tail = min(2, k - i - 1)
+            for tail_len in range(min(4, len(ws) - k - 1), 1, -1):
+                if k - tail_len > i and toks[k - tail_len:k] == toks[k + 1:k + 1 + tail_len] and all(toks[k - tail_len:k]):
+                    pass
+            # Look ahead inside [k..k+6] for matching 2-token suffix from [i..k-1]
+            for b in range(k + 2, min(len(ws) + 1, k + 7)):
+                tail2 = toks[b - 2:b]
+                if len(tail2) == 2 and all(tail2) and tail2 == toks[k - 2:k]:
+                    s_restart = float(ws[k].get('start', 0))
+                    e_prev = float(ws[k - 1].get('end', 0))
+                    e_restart = float(ws[b - 1].get('end', 0))
+                    if (s_restart - e_prev) < 0.85 and (e_restart - s_restart) <= 2.6:
+                        cs = round(max(e_prev + 0.03, s_restart), 3)
+                        ce = round(float(ws[b].get('start', e_restart + 0.12)) - 0.02 if b < len(ws) else e_restart + 0.25, 3)
+                        if ce - cs >= 0.14:
+                            cuts.append((k, b - k, cs, ce))
+                            i = b
+                            found_restart = True
+                            break
+            if found_restart:
+                break
+        if found_restart:
+            continue
         i += 1
     return cuts
+
+
+def trim_orphan_prefix(ws, scene, scene_ix):
+    """Trim 1-6 leaked tail words from prior scene bleeding across 12s/22s extension slice boundaries."""
+    if scene_ix <= 0 or not scene or not scene.get('turns'):
+        return ws
+    exp = [norm_tok(w) for w in scene['turns'][0]['text'].split() if norm_tok(w)]
+    if len(exp) < 2:
+        return ws
+    toks = [norm_tok(w.get('word') or w.get('text')) for w in ws]
+    if len(toks) >= 2 and toks[:2] == exp[:2]:
+        return ws
+    for idx in range(1, min(7, len(toks) - 1)):
+        if toks[idx:idx + 2] == exp[:2] and float(ws[idx].get('start', 0)) <= 3.0:
+            return ws[idx:]
+    return ws
 
 
 def strip_stammers(source, ws, tmp, scene_idx):
@@ -210,14 +273,29 @@ def strip_stammers(source, ws, tmp, scene_idx):
         return source, ws
     cur_src = Path(source)
     cur_ws = [dict(w) for w in ws]
-    for ci, (word_ix, cs, ce) in enumerate(reversed(cuts)):
+    raw_src_dur = probe_duration(cur_src, video=True)
+    for ci, (rm_start, rm_count, cs, ce) in enumerate(reversed(cuts)):
         clean_mp4 = tmp / f'stammer-clean-{scene_idx}-{ci}.mp4'
+        ce_clamped = min(ce, raw_src_dur)
+        if ce_clamped >= raw_src_dur - 0.08:
+            # Cut is at the tail of the clip: cleanly trim to cs instead of crossfading an empty tail.
+            run([
+                *FFMPEG, '-y', '-threads', '1', '-i', str(cur_src), '-t', f'{cs:.3f}',
+                '-c:v', 'libx264', '-threads:v', '1', '-preset', 'superfast',
+                '-x264-params', 'rc-lookahead=2:ref=1:bframes=0:sync-lookahead=0:scenecut=0',
+                '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+                str(clean_mp4),
+            ])
+            del cur_ws[rm_start:rm_start + rm_count]
+            cur_src = clean_mp4
+            raw_src_dur = cs
+            continue
         fc = (
             f'[0:v]trim=start=0:end={cs:.3f},setpts=PTS-STARTPTS[v0];'
-            f'[0:v]trim=start={ce:.3f},setpts=PTS-STARTPTS[v1];'
+            f'[0:v]trim=start={ce_clamped:.3f},setpts=PTS-STARTPTS[v1];'
             f'[v0][v1]concat=n=2:v=1:a=0[vout];'
             f'[0:a]atrim=start=0:end={cs:.3f},asetpts=PTS-STARTPTS[a0];'
-            f'[0:a]atrim=start={ce:.3f},asetpts=PTS-STARTPTS[a1];'
+            f'[0:a]atrim=start={ce_clamped:.3f},asetpts=PTS-STARTPTS[a1];'
             f'[a0][a1]acrossfade=d=0.02:c1=tri:c2=tri[aout]'
         )
         run([
@@ -228,12 +306,13 @@ def strip_stammers(source, ws, tmp, scene_idx):
             '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
             str(clean_mp4),
         ])
-        shift = (ce - cs) + 0.02
-        cur_ws.pop(word_ix)
-        for w in cur_ws[word_ix:]:
+        shift = (ce_clamped - cs) + 0.02
+        del cur_ws[rm_start:rm_start + rm_count]
+        for w in cur_ws[rm_start:]:
             w['start'] = max(0.0, round(float(w.get('start', 0)) - shift, 3))
             w['end'] = max(w['start'] + 0.06, round(float(w.get('end', 0)) - shift, 3))
         cur_src = clean_mp4
+        raw_src_dur = probe_duration(cur_src, video=True)
     return cur_src, cur_ws
 
 
@@ -462,22 +541,23 @@ def render_showdown(spec, tmp, fonts):
                 ws = ws[:-1]
         if not ws:
             raise RuntimeError(f'Showdown Scene {i + 1}: empty transcript')
+        ws = trim_orphan_prefix(ws, scene, i)
         source, ws = strip_stammers(source, ws, tmp, i + 1)
         start = float(ws[0].get('start', 0))
         end = float(ws[-1].get('end', 0))
         raw_dur = probe_duration(source, video=True)
-        trim_start = round(max(0.0, start - 0.12), 3) if start > 0.20 else 0.0
+        trim_start = round(max(0.0, start - 0.18), 3) if start > 0.24 else 0.0
         extra_tail = 0.0
         vf_base = f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}'
 
         if i < n_scenes - 1:
-            duration = max(1.0, min(raw_dur - trim_start, (end - trim_start) + 0.14))
+            duration = max(1.0, min(raw_dur - trim_start, (end - trim_start) + 0.28))
         else:
             post_speech = raw_dur - end
             if post_speech < 2.25:
                 extra_tail = round(2.25 - max(0.0, post_speech), 3)
             duration = round((end - trim_start) + max(post_speech, 2.25), 3)
-            last_cta_local = round((end - trim_start) + 0.18, 3)
+            last_cta_local = round((end - trim_start) + 0.24, 3)
 
         ws_spk = assign_speakers(ws, scene['turns'])
         bursts = group_showdown_bursts(ws_spk, trim_start)
