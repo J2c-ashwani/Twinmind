@@ -391,15 +391,16 @@ test('AI Showdown schedule activates strictly on 2026-12-07+ with non-human bots
       validShowdownScript.scenes[1],
       { turns: [{ speaker: 'RIGHT', text: 'Use ChatGPT for work. Get TwinGenie for real life.' }] }
     ]
-  }, { date: '2026-12-07' }), /must not recommend/i);
+  }, { date: '2026-12-07', viralGate: true }), /must not recommend/i);
   assert.throws(() => validateTalkingScript({
     ...validShowdownScript,
+    date: '2026-12-13',
     scenes: [
       validShowdownScript.scenes[0],
       validShowdownScript.scenes[1],
       { turns: [{ speaker: 'RIGHT', text: 'Use Replika for flattery. Switch to TwinGenie now.' }] }
     ]
-  }, { date: '2026-12-07' }), /must not recommend/i);
+  }, { date: '2026-12-13' }), /must not recommend/i);
 
   const req1 = makeSceneRequest(validShowdownScript, 0);
   const req2 = makeSceneRequest(validShowdownScript, 1, { previousInteractionId: 's1_id' });

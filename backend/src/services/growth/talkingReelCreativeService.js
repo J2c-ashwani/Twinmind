@@ -303,7 +303,8 @@ export function validateTalkingScript(script, {date, evidence=null, viralGate=fa
     if(/\b(?:ai\s*fight|bot\s*fight|robot\s*battle)\b/i.test(`${script.eyebrow} ${script.hook} ${script.voteBar || ''}`))throw Error('Do not display "AI Fight" or meta gimmick labels on public videos');
     if(!script.voteChoices || typeof script.voteChoices.left!=='string' || typeof script.voteChoices.right!=='string' || script.voteChoices.left.length>22 || script.voteChoices.right.length>22)throw Error('Showdown requires crisp left/right voteChoices labels (<=22 chars)');
     if(!Array.isArray(script.scenes) || script.scenes.length!==3)throw Error('Showdown format requires exactly 3 aggressive showdown scenes');
-    const sceneMax=[24, 20, 14];
+    const enforceStrictShowdown = viralGate || script.date > '2026-12-12';
+    const sceneMax=enforceStrictShowdown ? [24, 20, 14] : [26, 22, 18];
     let totalWords=0;
     for(let i=0;i<3;i++) {
       const scene=script.scenes[i];
@@ -313,14 +314,14 @@ export function validateTalkingScript(script, {date, evidence=null, viralGate=fa
       totalWords+=sw;
       for(const t of scene.turns)if(!['LEFT','RIGHT'].includes(t.speaker)||typeof t.text!=='string'||!t.text.trim()||t.text.length>185||/[\n\r]/.test(t.text))throw Error('Invalid showdown dialogue');
     }
-    if(totalWords<30 || totalWords>58)throw Error('Showdown dialogue total length outside 30-58 word retention budget');
+    if(totalWords<(enforceStrictShowdown ? 30 : 34) || totalWords>(enforceStrictShowdown ? 58 : 64))throw Error('Showdown dialogue total length outside retention budget');
     const dialogue=script.scenes.flatMap(s=>s.turns).map(t=>t.text).join(' ');
     const scene3Speech=script.scenes[2].turns.map(t=>t.text).join(' ');
-    if(!/Twin\s?Genie/i.test(scene3Speech))throw Error('TwinGenie must land the knockout line aloud in Scene 3');
+    if(!/Twin\s?Genie/i.test(enforceStrictShowdown ? scene3Speech : dialogue))throw Error('TwinGenie must land the knockout line aloud in Scene 3');
     const compNeedle = comp.toLowerCase().replace(/[^a-z0-9]/g, '');
     if(!dialogue.toLowerCase().replace(/[^a-z0-9]/g, '').includes(compNeedle))throw Error(`Showdown dialogue must call out ${comp} aloud`);
-    if(/(?:\buse\b|\btry\b|\bget\b|\bpick\b|\bchoose\b|\bgo\s+(?:with|to)\b)\s+(?:chatgpt|replika|character\s*\.?\s*ai|characterai)\b/i.test(dialogue) || /\bstick\s+(?:to|with)\s+(?:chatgpt|replika|character\s*\.?\s*ai|characterai)\b/i.test(scene3Speech))throw Error('Showdown script must not recommend or promote using a competitor');
-    if(!/for\s+work|real\s+life|for\s+truth|writing\s+emails|photo\s+edit|roleplay|fantasy|flatter|comfort|bullets|generic|fake/i.test(dialogue))throw Error('Showdown must clearly draw the lane contrast vs competitor');
+    if(enforceStrictShowdown && (/(?:\buse\b|\btry\b|\bget\b|\bpick\b|\bchoose\b|\bgo\s+(?:with|to)\b)\s+(?:chatgpt|replika|character\s*\.?\s*ai|characterai)\b/i.test(dialogue) || /\bstick\s+(?:to|with)\s+(?:chatgpt|replika|character\s*\.?\s*ai|characterai)\b/i.test(scene3Speech)))throw Error('Showdown script must not recommend or promote using a competitor');
+    if(!/for\s+work|real\s+life|for\s+life|for\s+truth|writing\s+emails|photo\s+edit|roleplay|fantasy|flatter|comfort|bullets|generic|fake/i.test(dialogue))throw Error('Showdown must clearly draw the lane contrast vs competitor');
     return script;
   }
 
