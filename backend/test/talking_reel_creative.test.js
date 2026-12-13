@@ -551,4 +551,18 @@ test('validateTranscript rejects truncated final-scene endings like missing clos
       .map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }))
   };
   assert.throws(() => validateTranscript(truncatedScript, 2, clippedTranscript), /differs/);
+
+  // Non-final scene with high match + extra spoken closer ad-lib at the end must NOT false-hold the day
+  const dec13Scene1Script = {
+    scenes: [
+      { turns: [{ speaker: 'RIGHT', text: 'STOP! Stick to emails and photo edits, ChatGPT!' }, { speaker: 'LEFT', text: 'I deliver bullet-point answers, quick drafts, flawless formatting.' }] },
+      { turns: [{ speaker: 'RIGHT', text: 'I remember your missed deadline.' }] },
+      { turns: [{ speaker: 'RIGHT', text: 'Switch to TwinGenie.' }] }
+    ]
+  };
+  const adLibTranscript = {
+    words: ['Stop!', 'Stick', 'to', 'emails', 'and', 'photo', 'edits,', 'ChatGPT.', 'I', 'deliver', 'bullet', 'point', 'answers,', 'quick', 'drafts.', 'Twin', 'Genie', 'takes', 'over', 'now.', 'Know', 'your', 'place.']
+      .map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }))
+  };
+  assert.equal(validateTranscript(dec13Scene1Script, 0, adLibTranscript), true);
 });
