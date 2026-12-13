@@ -10,6 +10,17 @@ const nextConfig = {
     redirects: async () => {
         return [
             {
+                source: '/:path((?!\\.well-known(?:/|$)).*)',
+                has: [
+                    {
+                        type: 'host',
+                        value: 'twingenie.app',
+                    },
+                ],
+                destination: 'https://www.twingenie.app/:path',
+                permanent: true,
+            },
+            {
                 source: '/pricing',
                 destination: '/subscription',
                 permanent: true,
