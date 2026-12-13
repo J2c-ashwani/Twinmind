@@ -98,8 +98,12 @@ test('aiService does not lock out Cloudflare on INVALID_JSON_OUTPUT and auto-rec
         assert.equal(aiService.providerStatus.Groq.isExhausted, false);
 
         assert.equal(normalizeGroqModel('llama-3.1-8b-instant', 'openai/gpt-oss-120b'), 'openai/gpt-oss-120b');
-        assert.equal(normalizeGeminiModel('models/gemini-2.0-flash', 'gemini-3.5-flash-lite'), 'gemini-3.5-flash-lite');
+        assert.equal(normalizeGeminiModel('models/gemini-2.0-flash', 'gemini-4-hydrogen'), 'gemini-4-hydrogen');
+        assert.equal(normalizeGeminiModel('gemini-2.5-flash', 'gemini-4-hydrogen'), 'gemini-4-hydrogen');
         assert.equal(normalizeMistralModel('mistral-small-latest', 'ministral-8b-latest'), 'ministral-8b-latest');
+        assert.deepEqual(geminiService._getThinkingConfigForModel('gemini-4-hydrogen'), { thinkingLevel: 'low' });
+        assert.deepEqual(geminiService._getThinkingConfigForModel('gemini-3.8-flash'), { thinkingLevel: 'low' });
+        assert.deepEqual(geminiService._getThinkingConfigForModel('gemini-3.5-flash-lite'), { thinkingLevel: 'minimal' });
     } finally {
         aiService.providerStatus.Cloudflare = cfBefore;
         aiService.providerStatus.Groq = groqBefore;

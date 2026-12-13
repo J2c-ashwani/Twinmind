@@ -34,16 +34,16 @@ class AIService {
             { name: 'DeepSeek', service: deepSeekService, dailyLimit: 100 } // Paid - Limit Risk
         ];
 
-        // Routing map: Prioritizes lowest-latency healthy providers first (Groq/Mistral/Cloudflare/Cohere/OpenRouter),
-        // keeping paid providers right behind so depleted credits never stall user replies.
+        // Routing map: Prioritizes Gemini (using GCP/AI Studio credits once balance > $0)
+        // with sub-2s Groq/Mistral/Cloudflare/Cohere/OpenRouter automatic failover.
         this.routingMap = {
-            fast_chat: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'DeepSeek', 'OpenAI'],
-            deep_reasoning: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'Claude', 'DeepSeek', 'OpenAI'],
-            emotional_support: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'Claude', 'DeepSeek', 'OpenAI'],
-            personality_core: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'DeepSeek', 'OpenAI'],
-            creative_writing: ['Groq', 'Mistral', 'OpenRouter', 'Cloudflare', 'Cohere', 'Gemini', 'Claude', 'DeepSeek'],
-            memory_analysis: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'Gemini'],
-            default: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'DeepSeek', 'OpenAI']
+            fast_chat: ['Gemini', 'Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'DeepSeek', 'OpenAI'],
+            deep_reasoning: ['Gemini', 'Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Claude', 'DeepSeek', 'OpenAI'],
+            emotional_support: ['Gemini', 'Mistral', 'Groq', 'Cloudflare', 'Cohere', 'OpenRouter', 'Claude', 'DeepSeek', 'OpenAI'],
+            personality_core: ['Gemini', 'Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'DeepSeek', 'OpenAI'],
+            creative_writing: ['Gemini', 'Groq', 'OpenRouter', 'Mistral', 'Cloudflare', 'Cohere', 'Claude', 'DeepSeek'],
+            memory_analysis: ['Gemini', 'Groq', 'Mistral', 'Cloudflare', 'Cohere'],
+            default: ['Gemini', 'Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'DeepSeek', 'OpenAI']
         };
 
         // Provider Status Tracking
@@ -186,10 +186,10 @@ class AIService {
             msg.includes('prepayment credits are depleted') ||
             msg.includes('billing_no_api_budget')
         ) {
-            // 30 Minutes lockout for billing issues (gives admin time to refill or auto-recharge)
+            // 10 Minutes cooldown for billing/prepay blocks so topped-up credits resume quickly
             status.isExhausted = true;
-            status.cooldownUntil = new Date(Date.now() + 30 * 60 * 1000);
-            console.warn(`💸 Provider ${providerName} DISABLED (Insufficient Balance / Credits) - Cooldown 30m`);
+            status.cooldownUntil = new Date(Date.now() + 10 * 60 * 1000);
+            console.warn(`💸 Provider ${providerName} DISABLED (Insufficient Balance / Credits) - Cooldown 10m`);
         }
         else if (
             msg.includes('401') ||

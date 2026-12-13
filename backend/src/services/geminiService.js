@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI, TaskType } from '@google/generative-ai';
 import { logger } from '../config/logger.js';
 
-const RETIRED_GEMINI_MODEL_PATTERN = /^gemini-(?:1\.|2\.0-)/i;
+const RETIRED_GEMINI_MODEL_PATTERN = /^(?:gemini-(?:1\.|2\.|3\.[57]-flash$))/i;
 
 export function normalizeGeminiModel(modelId, fallback) {
     const clean = String(modelId || '').replace(/^models\//, '').trim();
@@ -11,8 +11,8 @@ export function normalizeGeminiModel(modelId, fallback) {
 class GeminiService {
     constructor(apiKey) {
         this.apiKey = apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-        this.modelName = normalizeGeminiModel(process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite');
-        this.fallbackModelName = normalizeGeminiModel(process.env.GEMINI_FALLBACK_MODEL, 'gemini-3.1-flash-lite');
+        this.modelName = normalizeGeminiModel(process.env.GEMINI_MODEL, 'gemini-4-hydrogen');
+        this.fallbackModelName = normalizeGeminiModel(process.env.GEMINI_FALLBACK_MODEL, 'gemini-3.5-flash-lite');
         this.embeddingModelName = (process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001').replace(/^models\//, '');
         this.embeddingDimensions = parseInt(process.env.EMBEDDING_DIMENSIONS, 10) || 1536;
 
@@ -71,6 +71,9 @@ class GeminiService {
 
     _getThinkingConfigForModel(modelId, responseFormat = 'text') {
         if (responseFormat === 'json') return undefined;
+        if (/^(?:gemini-4-|gemini-3\.8-)/i.test(modelId)) {
+            return { thinkingLevel: 'low' };
+        }
         const minimalSupported = new Set([
             'gemini-3.5-flash-lite',
             'gemini-3.1-flash-lite',
@@ -125,10 +128,11 @@ class GeminiService {
 
             const geminiHistory = this._normalizeGeminiHistory(finalHistory);
 
-            const sendWithModel = async (modelId, timeoutMs = 6500) => {
+            const sendWithModel = async (modelId, timeoutMs = 7000) => {
                 const thinkingConfig = this._getThinkingConfigForModel(modelId, responseFormat);
+                const usesGemini38Plus = /^(?:gemini-4-|gemini-3\.[678]-)/i.test(modelId);
                 const generationConfig = {
-                    temperature: 0.7,
+                    ...(usesGemini38Plus ? {} : { temperature: 0.7 }),
                     maxOutputTokens: 2048,
                     ...(thinkingConfig ? { thinkingConfig } : {}),
                     ...(responseFormat === 'json' ? { responseMimeType: 'application/json' } : {})
@@ -157,21 +161,27 @@ class GeminiService {
             // Try primary Gemini model first; only fall back to one alternate Gemini model if
             // primary rejected for a model/unsupported error (not timeout or 429 quota limit,
             // so aiService can immediately switch to Groq/Mistral/Cohere instead of stalling).
-            const primaryModel = this.modelName || 'gemini-3.5-flash-lite';
+            const primaryModel = this.modelName || 'gemini-4-hydrogen';
             try {
-                return await sendWithModel(primaryModel, 6500);
+                return await sendWithModel(primaryModel, 7000);
             } catch (primaryErr) {
                 const msg = String(primaryErr?.message || '').toLowerCase();
-                const isTimeoutOrQuota =
+                const shouldBailImmediately =
                     msg.includes('timeout') ||
                     msg.includes('429') ||
                     msg.includes('quota') ||
-                    msg.includes('resource_exhausted');
+                    msg.includes('resource_exhausted') ||
+                    msg.includes('402') ||
+                    msg.includes('payment') ||
+                    msg.includes('credit') ||
+                    msg.includes('billing') ||
+                    msg.includes('401') ||
+                    msg.includes('403');
                 const fallbackModel = this.fallbackModelName && this.fallbackModelName !== primaryModel
                     ? this.fallbackModelName
                     : null;
 
-                if (!isTimeoutOrQuota && fallbackModel) {
+                if (!shouldBailImmediately && fallbackModel) {
                     logger.warn(`Gemini model ${primaryModel} failed (${primaryErr.message}). Trying ${fallbackModel}...`);
                     return await sendWithModel(fallbackModel, 5000);
                 }
