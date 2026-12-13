@@ -1,11 +1,26 @@
 import Groq from 'groq-sdk';
 import fs from 'fs';
 
+const RETIRED_GROQ_MODELS = new Set([
+    'llama-3.1-8b-instant',
+    'llama-3.3-70b-versatile',
+    'llama3-8b-8192',
+    'llama3-70b-8192',
+    'mixtral-8x7b-32768',
+    'gemma2-9b-it',
+]);
+
+export function normalizeGroqModel(modelId, fallback) {
+    const clean = String(modelId || '').trim();
+    return (!clean || RETIRED_GROQ_MODELS.has(clean)) ? fallback : clean;
+}
+
 class GroqService {
     constructor() {
         this.apiKey = process.env.GROQ_API_KEY;
-        this.model = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
-        this.fallbackModel = process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b';
+        this.model = normalizeGroqModel(process.env.GROQ_MODEL, 'openai/gpt-oss-120b');
+        this.fallbackModel = normalizeGroqModel(process.env.GROQ_FALLBACK_MODEL, 'qwen/qwen3.8-27b');
+        this.secondaryFallbackModel = 'openai/gpt-oss-20b';
         
         if (this.apiKey) {
             this.groq = new Groq({ apiKey: this.apiKey });
@@ -58,24 +73,25 @@ class GroqService {
             }
 
             const completion = await this.groq.chat.completions.create(completionParams);
-            return completion.choices[0].message.content;
+            const text = (completion.choices?.[0]?.message?.content || '').trim();
+            if (!text) {
+                throw new Error(`Groq model ${modelId} returned empty content`);
+            }
+            return text;
         };
 
-        try {
-            return await callGroq(this.model);
-        } catch (error) {
-            if (this.fallbackModel && this.fallbackModel !== this.model) {
-                console.warn(`Groq model ${this.model} failed, retrying with ${this.fallbackModel}...`);
-                try {
-                    return await callGroq(this.fallbackModel);
-                } catch (fallbackErr) {
-                    console.error('Groq API fallback error:', fallbackErr);
-                    throw fallbackErr;
-                }
+        const candidates = [...new Set([this.model, this.fallbackModel, this.secondaryFallbackModel].filter(Boolean))];
+        let lastErr;
+        for (const modelId of candidates) {
+            try {
+                return await callGroq(modelId);
+            } catch (error) {
+                lastErr = error;
+                console.warn(`Groq model ${modelId} failed, trying next if available: ${error.message}`);
             }
-            console.error('Groq API error:', error);
-            throw new Error('Failed to generate AI response: ' + error.message);
         }
+        console.error('Groq API error:', lastErr);
+        throw new Error('Failed to generate AI response: ' + (lastErr?.message || 'unknown'));
     }
 
     /**

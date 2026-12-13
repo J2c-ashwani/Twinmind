@@ -51,7 +51,9 @@ class CloudflareService {
                     },
                     body: JSON.stringify({
                         messages: messagesArray,
+                        max_tokens: 1024,
                     }),
+                    signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(7000) : undefined,
                 }
             );
 

@@ -10,7 +10,9 @@ process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://example.supabase
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-service-role-key';
 
 import aiService from '../src/services/aiService.js';
-import geminiService from '../src/services/geminiService.js';
+import geminiService, { normalizeGeminiModel } from '../src/services/geminiService.js';
+import { normalizeGroqModel } from '../src/services/groqService.js';
+import { normalizeMistralModel } from '../src/services/mistralService.js';
 import { getFallbackReply } from '../src/services/chatEngine.js';
 
 test('getFallbackReply avoids "bro" slang across all Twin modes', () => {
@@ -78,5 +80,67 @@ test('geminiService does not waste extra seconds retrying fallback models on 429
     } finally {
         geminiService.genAI = origGenAI;
         geminiService.apiKey = origApiKey;
+    }
+});
+
+test('aiService does not lock out Cloudflare on INVALID_JSON_OUTPUT and auto-recovers expired cooldowns', () => {
+    const cfBefore = { ...aiService.providerStatus.Cloudflare };
+    const groqBefore = { ...aiService.providerStatus.Groq };
+    try {
+        aiService.markProviderError('Cloudflare', new Error('INVALID_JSON_OUTPUT'));
+        assert.equal(aiService.providerStatus.Cloudflare.isExhausted, false);
+        assert.equal(aiService.providerStatus.Cloudflare.cooldownUntil, null);
+
+        aiService.markProviderError('Groq', new Error('429 rate limit exceeded'));
+        assert.equal(aiService.providerStatus.Groq.isExhausted, true);
+        aiService.providerStatus.Groq.cooldownUntil = new Date(Date.now() - 1000);
+        assert.equal(aiService.isProviderAvailable({ name: 'Groq', dailyLimit: 2500, service: { isConfigured: true } }), true);
+        assert.equal(aiService.providerStatus.Groq.isExhausted, false);
+
+        assert.equal(normalizeGroqModel('llama-3.1-8b-instant', 'openai/gpt-oss-120b'), 'openai/gpt-oss-120b');
+        assert.equal(normalizeGeminiModel('models/gemini-2.0-flash', 'gemini-3.5-flash-lite'), 'gemini-3.5-flash-lite');
+        assert.equal(normalizeMistralModel('mistral-small-latest', 'ministral-8b-latest'), 'ministral-8b-latest');
+    } finally {
+        aiService.providerStatus.Cloudflare = cfBefore;
+        aiService.providerStatus.Groq = groqBefore;
+    }
+});
+
+test('aiService allows Cloudflare on 7500-char personality prompts and fails over past empty responses', async () => {
+    const origStatuses = JSON.parse(JSON.stringify(aiService.providerStatus));
+    const origServices = aiService.providers.map(p => p.service);
+    let groqCalls = 0;
+    let cfCalls = 0;
+
+    try {
+        aiService.providers.forEach((p) => {
+            aiService.providerStatus[p.name] = {
+                requestsToday: 0, errorsToday: 0, consecutiveFailures: 0,
+                isExhausted: false, cooldownUntil: null, lastError: null, lastSuccess: null,
+            };
+            if (p.name === 'Groq') {
+                p.service = { isConfigured: true, async generateChatResponse() { groqCalls++; return '   '; } };
+            } else if (p.name === 'Cloudflare') {
+                p.service = { isConfigured: true, async generateChatResponse() { cfCalls++; return 'Real Cloudflare reply'; } };
+            } else if (p.name === 'Mistral') {
+                p.service = { isConfigured: true, async generateChatResponse() { throw new Error('429 rate limit exceeded'); } };
+            } else {
+                p.service = { isConfigured: false };
+            }
+        });
+
+        const res = await aiService.generateChatResponse({
+            userMessage: 'tell me about my personality',
+            systemPrompt: 'x'.repeat(7500),
+            taskType: 'personality_core',
+        });
+        assert.equal(res.success, true);
+        assert.equal(res.provider, 'Cloudflare');
+        assert.equal(res.text, 'Real Cloudflare reply');
+        assert.equal(groqCalls, 1);
+        assert.equal(cfCalls, 1);
+    } finally {
+        aiService.providers.forEach((p, idx) => { p.service = origServices[idx]; });
+        aiService.providerStatus = origStatuses;
     }
 });

@@ -1,11 +1,18 @@
 import { GoogleGenerativeAI, TaskType } from '@google/generative-ai';
 import { logger } from '../config/logger.js';
 
+const RETIRED_GEMINI_MODEL_PATTERN = /^gemini-(?:1\.|2\.0-)/i;
+
+export function normalizeGeminiModel(modelId, fallback) {
+    const clean = String(modelId || '').replace(/^models\//, '').trim();
+    return (!clean || RETIRED_GEMINI_MODEL_PATTERN.test(clean)) ? fallback : clean;
+}
+
 class GeminiService {
     constructor(apiKey) {
         this.apiKey = apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-        this.modelName = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').replace(/^models\//, '');
-        this.fallbackModelName = (process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite').replace(/^models\//, '');
+        this.modelName = normalizeGeminiModel(process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite');
+        this.fallbackModelName = normalizeGeminiModel(process.env.GEMINI_FALLBACK_MODEL, 'gemini-3.1-flash-lite');
         this.embeddingModelName = (process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001').replace(/^models\//, '');
         this.embeddingDimensions = parseInt(process.env.EMBEDDING_DIMENSIONS, 10) || 1536;
 

@@ -2,12 +2,20 @@
 
 import fetch from "node-fetch";
 
+export function normalizeMistralModel(modelId, fallback) {
+    const clean = String(modelId || '').trim();
+    if (!clean || /^mistral-small-(latest|2603)$/i.test(clean)) {
+        return fallback;
+    }
+    return clean;
+}
+
 class MistralService {
     constructor() {
         this.apiKey = process.env.MISTRAL_API_KEY;
         this.baseUrl = "https://api.mistral.ai/v1";
-        this.model = process.env.MISTRAL_MODEL || "mistral-small-latest";
-        this.fallbackModel = process.env.MISTRAL_FALLBACK_MODEL || "open-mistral-7b";
+        this.model = normalizeMistralModel(process.env.MISTRAL_MODEL, "ministral-8b-latest");
+        this.fallbackModel = normalizeMistralModel(process.env.MISTRAL_FALLBACK_MODEL, "ministral-14b-latest");
 
         if (this.apiKey) {
             console.log(`✅ Mistral Service initialized (Model: ${this.model})`);
@@ -64,7 +72,7 @@ class MistralService {
                     "Accept": "application/json"
                 },
                 body: JSON.stringify(bodyPayload),
-                signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(3500) : undefined,
+                signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(4500) : undefined,
             });
 
             if (!response.ok) {

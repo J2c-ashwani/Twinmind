@@ -22,28 +22,28 @@ class AIService {
          * Daily Limits adjusted for Free/Low-Cost tiers
          */
         this.providers = [
-            { name: 'Groq', service: groqService, dailyLimit: 300 },       // Fast LPU
-            { name: 'Mistral', service: mistralService, dailyLimit: 200 }, // Reliable Free
-            { name: 'OpenRouter', service: openrouterService, dailyLimit: 1000 }, // Aggregator
-            { name: 'Gemini', service: geminiService, dailyLimit: 1000 },  // Generous but 429 prone
+            { name: 'Groq', service: groqService, dailyLimit: 2500 },       // Fast LPU
+            { name: 'Mistral', service: mistralService, dailyLimit: 1500 }, // Reliable Free
+            { name: 'OpenRouter', service: openrouterService, dailyLimit: 1500 }, // Aggregator
+            { name: 'Gemini', service: geminiService, dailyLimit: 1500 },
             { name: 'Cloudflare', service: cloudflareService, dailyLimit: 100000 }, // Workers AI
-            { name: 'Cohere', service: cohereService, dailyLimit: 100 },
+            { name: 'Cohere', service: cohereService, dailyLimit: 1000 },
             { name: 'HuggingFace', service: huggingfaceService, dailyLimit: 1000 },
             { name: 'Claude', service: claudeService, dailyLimit: 100 },
             { name: 'OpenAI', service: openaiService, dailyLimit: 500 },
             { name: 'DeepSeek', service: deepSeekService, dailyLimit: 100 } // Paid - Limit Risk
         ];
 
-        // Routing map: Prioritizes Google Gemini (funded by Google Cloud Startup credits)
-        // Supported by high-speed free fallbacks: Groq, Mistral, OpenRouter, Cohere
+        // Routing map: Prioritizes lowest-latency healthy providers first (Groq/Mistral/Cloudflare/Cohere/OpenRouter),
+        // keeping paid providers right behind so depleted credits never stall user replies.
         this.routingMap = {
-            fast_chat: ['Gemini', 'Groq', 'Mistral', 'OpenRouter', 'Cohere', 'Cloudflare', 'HuggingFace', 'DeepSeek', 'OpenAI'],
-            deep_reasoning: ['Gemini', 'Groq', 'Mistral', 'OpenRouter', 'Cohere', 'Claude', 'DeepSeek', 'OpenAI'],
-            emotional_support: ['Gemini', 'Mistral', 'Groq', 'OpenRouter', 'Cohere', 'Claude', 'DeepSeek', 'OpenAI'],
-            personality_core: ['Gemini', 'Groq', 'Mistral', 'OpenRouter', 'Cohere', 'Cloudflare', 'DeepSeek', 'OpenAI'],
-            creative_writing: ['Gemini', 'OpenRouter', 'Groq', 'Mistral', 'Cohere', 'Claude', 'DeepSeek'],
-            memory_analysis: ['Gemini', 'Cohere', 'Groq', 'Mistral', 'Cloudflare'],
-            default: ['Gemini', 'Groq', 'Mistral', 'OpenRouter', 'Cohere', 'Cloudflare', 'DeepSeek', 'OpenAI']
+            fast_chat: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'DeepSeek', 'OpenAI'],
+            deep_reasoning: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'Claude', 'DeepSeek', 'OpenAI'],
+            emotional_support: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'Claude', 'DeepSeek', 'OpenAI'],
+            personality_core: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'DeepSeek', 'OpenAI'],
+            creative_writing: ['Groq', 'Mistral', 'OpenRouter', 'Cloudflare', 'Cohere', 'Gemini', 'Claude', 'DeepSeek'],
+            memory_analysis: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'Gemini'],
+            default: ['Groq', 'Mistral', 'Cloudflare', 'Cohere', 'OpenRouter', 'Gemini', 'DeepSeek', 'OpenAI']
         };
 
         // Provider Status Tracking
@@ -114,10 +114,10 @@ class AIService {
         const timeouts = {
             'Groq': 5500,
             'Mistral': 6000,
-            'Cohere': 5500,
+            'Cohere': 7500,
             'Claude': 8000,
             'Gemini': 8000,
-            'Cloudflare': 5000,
+            'Cloudflare': 7500,
             'DeepSeek': 5000,
             'OpenRouter': 7000,
             'default': 7500
@@ -133,9 +133,14 @@ class AIService {
         const s = this.providerStatus[provider.name];
         if (!s) return false;
 
-        // 1. Check Cooldown / Exhaustion
+        // 1. Check Cooldown / Auto-recover once cooldownUntil has passed
+        if (s.cooldownUntil) {
+            if (new Date() < new Date(s.cooldownUntil)) return false;
+            s.isExhausted = false;
+            s.cooldownUntil = null;
+            s.consecutiveFailures = 0;
+        }
         if (s.isExhausted) return false;
-        if (s.cooldownUntil && new Date() < s.cooldownUntil) return false;
 
         // 2. Check Daily Limit
         if (typeof provider.dailyLimit === 'number' && s.requestsToday >= provider.dailyLimit) {
@@ -159,11 +164,17 @@ class AIService {
         const status = this.providerStatus[providerName];
         if (!status) return;
 
-        status.errorsToday++;
-        status.consecutiveFailures++;
         status.lastError = error?.message || String(error);
 
         const msg = (status.lastError).toLowerCase();
+
+        // Task-level format misses (e.g. a background JSON job got plain text) must never disable the provider for chat
+        if (msg === 'invalid_json_output' || msg === 'empty_response') {
+            return;
+        }
+
+        status.errorsToday++;
+        status.consecutiveFailures++;
 
         // Sensible, operational cooldowns (never 30-day memory lock)
         if (
@@ -172,6 +183,7 @@ class AIService {
             msg.includes('credit balance is too low') ||
             msg.includes('no credits remaining') ||
             msg.includes('pre-paid credits') ||
+            msg.includes('prepayment credits are depleted') ||
             msg.includes('billing_no_api_budget')
         ) {
             // 30 Minutes lockout for billing issues (gives admin time to refill or auto-recharge)
@@ -182,7 +194,11 @@ class AIService {
         else if (
             msg.includes('401') ||
             msg.includes('403') ||
-            msg.includes('invalid') ||
+            msg.includes('invalid api') ||
+            msg.includes('invalid_api_key') ||
+            msg.includes('invalid token') ||
+            msg.includes('invalid key') ||
+            msg.includes('api key not valid') ||
             msg.includes('unauthorized') ||
             msg.includes('forbidden') ||
             msg.includes('sufficient permissions') ||
@@ -193,17 +209,17 @@ class AIService {
             status.cooldownUntil = new Date(Date.now() + 15 * 60 * 1000);
             console.warn(`🔑 Provider ${providerName} DISABLED (Auth Failed) - Cooldown 15m`);
         }
-        else if (msg.includes('404') || msg.includes('not found') || msg.includes('deprecated') || msg.includes('5028')) {
+        else if (msg.includes('404') || msg.includes('not found') || msg.includes('does not exist') || msg.includes('deprecated') || msg.includes('5028')) {
             // 15 Minutes lockout for Model Not Found / Deprecated
             status.isExhausted = true;
             status.cooldownUntil = new Date(Date.now() + 15 * 60 * 1000);
             console.warn(`🚫 Provider ${providerName} DISABLED (Model Not Found / Deprecated) - Cooldown 15m`);
         }
         else if (msg.includes('429') || msg.includes('quota') || msg.includes('limit') || msg.includes('exhausted')) {
-            // 2 Minutes for Rate Limits
+            // 45 Seconds for per-minute rate limits so providers recover cleanly next minute
             status.isExhausted = true;
-            status.cooldownUntil = new Date(Date.now() + 2 * 60 * 1000);
-            console.warn(`⏳ Provider ${providerName} Throttled (Rate Limit) - Cooldown 2m`);
+            status.cooldownUntil = new Date(Date.now() + 45 * 1000);
+            console.warn(`⏳ Provider ${providerName} Throttled (Rate Limit) - Cooldown 45s`);
         }
         else if (msg.includes('timeout') || msg.includes('network') || msg.includes('socket')) {
             // 30 Seconds temporary backoff
@@ -343,7 +359,10 @@ class AIService {
 
         for (const p of preferredProviders) {
             if (!seen.has(p.name) && this.isProviderAvailable(p)) {
-                if (systemPrompt.length > 3000 && ['HuggingFace', 'Cloudflare'].includes(p.name)) {
+                if (systemPrompt.length > 3000 && p.name === 'HuggingFace') {
+                    continue;
+                }
+                if (systemPrompt.length > 24000 && p.name === 'Cloudflare') {
                     continue;
                 }
                 uniqueAvailable.push(p);
@@ -374,6 +393,9 @@ class AIService {
                 const result = await this.callProvider(provider, providerParams);
 
                 let cleaned = (result.text || '').replace(/^["']|["']$/g, '').trim();
+                if (!cleaned) {
+                    throw new Error('EMPTY_RESPONSE');
+                }
 
                 // Structured output validation (Priority 2)
                 if (responseFormat === 'json') {
