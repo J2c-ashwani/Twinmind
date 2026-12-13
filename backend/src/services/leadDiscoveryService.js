@@ -694,19 +694,19 @@ https://twingenie.app | founder@twingenie.app`;
 
 I follow your focus at ${firm} on consumer AI and conversational software, especially around retention and differentiation beyond generic chat wrappers.
 
-Generic AI chatbots start every session cold and tend toward agreeable sycophancy. I’m Ashwani Kumar, solo founder of TwinGenie (https://twingenie.app), an early-stage self-reflection companion built to personalize from session one:
+Generic AI chatbots start every session cold and tend toward agreeable sycophancy. I’m Ashwani Kumar, solo founder of TwinGenie (https://twingenie.app), an AI self-reflection companion built to personalize from session one:
 • 35-Question Personality Onboarding: Captures Big Five tendencies and reflection preferences up front to shape tone and perspective.
 • Persistent Context Layer: Built on Node.js, PostgreSQL + pgvector semantic memory, and multi-provider LLM routing with deterministic crisis & safety guards.
 • 4 Reflective Perspectives: Normal, 5-Year Future Self, Reflective/Supportive, and Honest modes designed to challenge avoidance rather than flatter it.
 
-We have a live Android app on Google Play (https://play.google.com/store/apps/details?id=com.asmind.app) alongside a Next.js web app. We're still early-stage (pre-revenue) and exploring strategic partners, angel backing, or product acquisition conversations.
+We have a live Android app on Google Play (https://play.google.com/store/apps/details?id=com.asmind.app) alongside a Next.js web app, and we are exploring strategic distribution partnerships, angel backing, or product acquisition conversations.
 
 Would you like to see our 1-page architecture summary or take a quick product walkthrough?
 
 Best,
 Ashwani Kumar
 Founder, TwinGenie
-https://twingenie.app | founder@twingenie.app`;
+https://twingenie.app | ashwani@twingenie.app`;
 
         return { subject, bodyText };
     }
@@ -715,25 +715,25 @@ https://twingenie.app | founder@twingenie.app`;
         const name = candidate.recipientName.split(' ')[0] || candidate.recipientName;
         const company = candidate.organization || 'your team';
 
-        const subject = `${company} — mobile software & IP acquisition opportunity: TwinGenie`;
+        const subject = `${company} — mobile AI & IP acquisition opportunity: TwinGenie`;
         const bodyText = `Hi ${name},
 
 I saw ${company} evaluates mobile applications and AI software assets, so I wanted to reach out directly. I’m Ashwani Kumar, solo founder of TwinGenie (https://twingenie.app).
 
-I built TwinGenie as a full-stack AI self-reflection companion:
+I built TwinGenie as a turnkey full-stack AI self-reflection companion engineered to eliminate 9–12 months of consumer AI R&D:
 • Production Android app live on Google Play (https://play.google.com/store/apps/details?id=com.asmind.app)
 • Responsive Next.js web application and Flutter mobile codebase (Android shipped; iOS build still requires store submission work)
 • Node.js backend with multi-provider LLM routing, deterministic safety guards, and PostgreSQL + pgvector memory
 • 35-question Big Five personality onboarding engine
 
-I'm an engineering founder looking for an operator with consumer distribution expertise to take over 100% of the IP, codebases, and store listings—or explore joining a strong product team where TwinGenie's architecture fits. We're early-stage and pre-revenue, so the value is in the turnkey codebase and months of engineering saved.
+I'm selectively offering a 100% IP, codebase, domain, and store-listing acquisition for an operator with consumer distribution (or open to exploring strategic product integration).
 
-If this fits what ${company} looks at, I can send over our technical overview and a live walkthrough.
+If this fits what ${company} acquires, reply here and I'll send over our 1-page architecture summary and 107-second live product walkthrough.
 
 Best,
 Ashwani Kumar
 Founder, TwinGenie
-founder@twingenie.app`;
+ashwani@twingenie.app`;
 
         return { subject, bodyText };
     }

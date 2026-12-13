@@ -157,18 +157,28 @@ export async function recordBuyer(input = {}) {
     return buyer;
 }
 
+export function buildBuyerOutreachDraft(buyer) {
+    const firstName = String(buyer.name || 'there').trim().split(/\s+/)[0] || 'there';
+    return {
+        subject: 'TwinGenie × ' + buyer.organization + ' — AI mobile & longitudinal-memory IP acquisition opportunity',
+        body_text: 'Hi ' + firstName + ',\n\n' + buyer.angle +
+            '\n\nI built TwinGenie (https://twingenie.app) — a production consumer AI self-reflection companion live on Google Play and web, powered by a 35-question Big Five personality engine, PostgreSQL + pgvector longitudinal memory, multi-provider LLM routing, and Flutter/Next.js/Node.js infrastructure (eliminating 9-12 months of full-stack AI engineering R&D).' +
+            '\n\nThis 107-second product walkthrough shows the onboarding, chat, and Life Coach in action: https://www.youtube.com/watch?v=Rars0gt4uyc' +
+            '\n\nWe are selectively evaluating a 100% IP, codebase, domain, and store-asset acquisition for a team with consumer distribution. Would a brief 10-minute diligence call or reviewing our technical brief be useful?\n\nAshwani Kumar\nFounder, TwinGenie\nashwani@twingenie.app'
+    };
+}
+
 export async function recordPermission(input = {}) {
     const domain = companyDomain(input.domain);
     const buyer = domain && await objectAt('buyers/' + domain + '.json');
     if (!buyer) reject('verified_buyer_required');
     const email = String(input.email || '').trim().toLowerCase();
     const metadata = { buyer, addressSourceUrl: input.addressSourceUrl || null, decision_maker_verified: true, email_opt_in: true, permission: input.permission };
+    const draft = buildBuyerOutreachDraft(buyer);
     const row = { campaign_type: 'acquisition', status: 'pending', email, organization: buyer.organization,
         recipient_name: buyer.name, role_or_focus: buyer.title, metadata,
-        subject: 'TwinGenie and ' + buyer.organization,
-        body_text: 'Hi ' + buyer.name.split(' ')[0] + ',\n\n' + buyer.angle +
-            '\n\nI built TwinGenie, a live Android and web AI companion. It can pick up a conversation about a goal the user mentioned earlier. This 107-second walkthrough shows the onboarding, chat and Life Coach: https://www.youtube.com/watch?v=Rars0gt4uyc' +
-            '\n\nTwinGenie is pre-revenue. Would a short conversation about acquiring the product and technology be useful?\n\nAshwani Kumar\nFounder, TwinGenie\nashwani@twingenie.app' };
+        subject: draft.subject,
+        body_text: draft.body_text };
     const problem = emailProblem(row);
     if (problem) reject(problem);
     const { data: history, error: historyError } = await supabaseAdmin.from('outreach_campaign_leads')

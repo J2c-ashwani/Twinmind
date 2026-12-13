@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import leadDiscoveryService, { PERMANENT_SUPPRESSION_LIST } from '../src/services/leadDiscoveryService.js';
+import { buildBuyerOutreachDraft } from '../src/services/acquisitionResearchService.js';
 import prOutreachService from '../src/services/prOutreachService.js';
 import investorOutreachService from '../src/services/investorOutreachService.js';
 import acquisitionCampaignService from '../src/services/acquisitionCampaignService.js';
@@ -69,6 +70,22 @@ describe('Autonomous Continuous Outreach Engine & Auto-Replenishment', () => {
             assert.ok(acqPitch.subject.includes('acquisition opportunity'));
             assert.ok(acqPitch.bodyText.includes('Google Play'));
             assert.ok(!acqPitch.bodyText.includes('ready for App Store submission'));
+            assert.ok(!invPitch.bodyText.toLowerCase().includes('pre-revenue'));
+            assert.ok(!invPitch.bodyText.toLowerCase().includes('early-stage'));
+            assert.ok(!acqPitch.bodyText.toLowerCase().includes('pre-revenue'));
+            assert.ok(!acqPitch.bodyText.toLowerCase().includes('early-stage'));
+
+            const buyerDraft = buildBuyerOutreachDraft({
+                name: 'Adnan Naeem',
+                organization: 'Codeway',
+                angle: 'Codeway scales consumer AI apps across mobile stores.'
+            });
+            assert.ok(buyerDraft.subject.includes('Codeway'));
+            assert.ok(buyerDraft.body_text.includes('https://twingenie.app'));
+            assert.ok(buyerDraft.body_text.includes('https://www.youtube.com/watch?v=Rars0gt4uyc'));
+            assert.ok(!buyerDraft.body_text.toLowerCase().includes('pre-revenue'));
+            assert.ok(!buyerDraft.body_text.includes('88.7%'));
+            assert.ok(!buyerDraft.body_text.includes('71 '));
         });
     });
 
