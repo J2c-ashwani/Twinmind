@@ -60,9 +60,11 @@ export function validateTranscript(script,index,transcript) {
   if(!wordsList.length)throw Error(`Scene ${index+1} has no word-level transcript`);
   const transcriptSentence=wordsList.map(w=>w.word||w.text||'').join(' ');
   const rawActual=spokenTokens(transcriptSentence);
-  while(rawActual.length>4 && ['hmm','hm','uh','um'].includes(rawActual.at(-1)))rawActual.pop();
-  const actual=collapseRepeats(rawActual);
   const expected=spokenTokens(script.scenes[index].turns.map(t=>t.text).join(' '));
+  const filteredActual=rawActual.length>4
+    ? rawActual.filter(tok => !['hmm','hm','uh','um'].includes(tok) || expected.includes(tok))
+    : rawActual;
+  const actual=collapseRepeats(filteredActual);
   const candidate=actual.slice(0,expected.length);
   if(candidate.length===expected.length && candidate.every((w,i)=>w===expected[i])) return true;
   const matched = lcsLength(actual, expected);
@@ -72,7 +74,8 @@ export function validateTranscript(script,index,transcript) {
   const tailStrictOk = expected.length === 0 || tailWindow.includes(expected.at(-1)) || (expected.length >= 2 && tailWindow.includes(expected.at(-2)) && actual.at(-1) === expected.at(-2));
   const tailWithAdLibOk = actual.length >= expected.length && expected.slice(-3).some(tok => actual.includes(tok));
   const expectedTailOk = index === script.scenes.length - 1 ? tailStrictOk : (tailStrictOk || tailWithAdLibOk);
-  if(expected.length >= 14 && ratio >= 0.78 && expectedTailOk) return true;
+  const minRatio = expected.length >= 14 ? 0.78 : 0.80;
+  if(expected.length >= 10 && ratio >= minRatio && expectedTailOk) return true;
   throw Error(`Scene ${index+1} transcript differs from the approved lines; hold the reel`);
 }
 

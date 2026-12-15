@@ -565,4 +565,31 @@ test('validateTranscript rejects truncated final-scene endings like missing clos
       .map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }))
   };
   assert.equal(validateTranscript(dec13Scene1Script, 0, adLibTranscript), true);
+
+  // 13-word Scene 3 with vocal filler "Hmm." (Dec 14 case) or 1-word stammer (Dec 15 case) must pass without false hold
+  const dec14Scene3Script = {
+    scenes: [
+      { turns: [{ speaker: 'RIGHT', text: 'One.' }] },
+      { turns: [{ speaker: 'RIGHT', text: 'Two.' }] },
+      { turns: [{ speaker: 'LEFT', text: 'I just simplify.' }, { speaker: 'RIGHT', text: "Generic scripts won't change your life. Switch to TwinGenie." }] }
+    ]
+  };
+  const dec14Transcript = {
+    words: ['I', 'just', 'simplify.', 'Hmm.', 'Generic', 'scripts', "won't", 'change', 'your', 'life.', 'Switch', 'to', 'Twin', 'Genie.', 'Hmm.']
+      .map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }))
+  };
+  assert.equal(validateTranscript(dec14Scene3Script, 2, dec14Transcript), true);
+
+  const dec15Scene3Script = {
+    scenes: [
+      { turns: [{ speaker: 'RIGHT', text: 'One.' }] },
+      { turns: [{ speaker: 'RIGHT', text: 'Two.' }] },
+      { turns: [{ speaker: 'LEFT', text: 'I just keep things easy.' }, { speaker: 'RIGHT', text: 'Fake sweetness traps you. Choose TwinGenie truth.' }] }
+    ]
+  };
+  const dec15Transcript = {
+    words: ['I', 'just', 'keep', 'things', 'easy.', 'Fake', 'sweetness', 'trips', 'traps', 'you.', 'Choose', 'Twin', 'Genie', 'Truth.']
+      .map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }))
+  };
+  assert.equal(validateTranscript(dec15Scene3Script, 2, dec15Transcript), true);
 });
