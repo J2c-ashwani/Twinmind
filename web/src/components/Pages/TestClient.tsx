@@ -221,6 +221,27 @@ export default function MirrorTestPage() {
     }
   }
 
+  const getWrappedLines = (
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number
+  ) => {
+    const words = text.split(/\s+/)
+    const lines: string[] = []
+    let line = ''
+    for (let i = 0; i < words.length; i++) {
+      const testLine = line ? `${line} ${words[i]}` : words[i]
+      if (ctx.measureText(testLine).width > maxWidth && line) {
+        lines.push(line)
+        line = words[i]
+      } else {
+        line = testLine
+      }
+    }
+    if (line) lines.push(line)
+    return lines
+  }
+
   const drawWrappedLines = (
     ctx: CanvasRenderingContext2D,
     text: string,
@@ -229,20 +250,9 @@ export default function MirrorTestPage() {
     maxWidth: number,
     lineHeight: number
   ) => {
-    const words = text.split(/\s+/)
-    let line = ''
+    const lines = getWrappedLines(ctx, text, maxWidth)
     let curY = y
-    for (let i = 0; i < words.length; i++) {
-      const testLine = line ? `${line} ${words[i]}` : words[i]
-      if (ctx.measureText(testLine).width > maxWidth && line) {
-        ctx.fillText(line, x, curY)
-        line = words[i]
-        curY += lineHeight
-      } else {
-        line = testLine
-      }
-    }
-    if (line) {
+    for (const line of lines) {
       ctx.fillText(line, x, curY)
       curY += lineHeight
     }
@@ -282,38 +292,45 @@ export default function MirrorTestPage() {
 
       ctx.fillStyle = '#F472B6'
       ctx.font = 'bold 22px system-ui, -apple-system, sans-serif'
-      ctx.fillText('TWINGENIE • BLINDSPOT MIRROR CARD', 90, 120)
+      ctx.fillText('TWINGENIE • BLINDSPOT MIRROR CARD', 90, 118)
 
       ctx.fillStyle = 'rgba(236, 72, 153, 0.18)'
-      ctx.fillRect(90, 160, 560, 44)
+      ctx.fillRect(90, 152, 620, 44)
       ctx.fillStyle = '#F9A8D4'
       ctx.font = 'bold 20px system-ui, -apple-system, sans-serif'
-      ctx.fillText(profile.badge, 108, 189)
+      ctx.fillText(profile.badge, 108, 181)
 
       ctx.fillStyle = '#FFFFFF'
-      ctx.font = 'bold 46px system-ui, -apple-system, sans-serif'
-      let y = drawWrappedLines(ctx, profile.title, 90, 275, 720, 56)
+      ctx.font = 'bold 44px system-ui, -apple-system, sans-serif'
+      let y = drawWrappedLines(ctx, profile.title, 90, 260, 720, 54)
 
       ctx.fillStyle = '#CBD5E1'
-      ctx.font = '25px system-ui, -apple-system, sans-serif'
-      y = drawWrappedLines(ctx, profile.desc, 90, y + 24, 720, 36)
+      ctx.font = '24px system-ui, -apple-system, sans-serif'
+      y = drawWrappedLines(ctx, profile.desc, 90, y + 20, 720, 34)
+
+      ctx.font = 'bold 26px system-ui, -apple-system, sans-serif'
+      const calloutLines = getWrappedLines(ctx, `"${profile.callout}"`, 664)
+      const boxTop = y + 28
+      const boxHeight = Math.max(190, 102 + calloutLines.length * 36)
 
       ctx.fillStyle = 'rgba(34, 211, 238, 0.10)'
-      ctx.fillRect(90, y + 32, 720, 260)
+      ctx.fillRect(90, boxTop, 720, boxHeight)
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)'
-      ctx.strokeRect(90, y + 32, 720, 260)
+      ctx.strokeRect(90, boxTop, 720, boxHeight)
 
       ctx.fillStyle = '#22D3EE'
       ctx.font = 'bold 20px system-ui, -apple-system, sans-serif'
-      ctx.fillText(`TWINGENIE ${profile.mode} SAYS:`, 118, y + 76)
+      ctx.fillText(`TWINGENIE ${profile.mode} SAYS:`, 118, boxTop + 44)
 
       ctx.fillStyle = '#FFFFFF'
-      ctx.font = 'bold 28px system-ui, -apple-system, sans-serif'
-      drawWrappedLines(ctx, `"${profile.callout}"`, 118, y + 124, 664, 40)
+      ctx.font = 'bold 26px system-ui, -apple-system, sans-serif'
+      calloutLines.forEach((line, idx) => {
+        ctx.fillText(line, 118, boxTop + 92 + idx * 36)
+      })
 
       ctx.fillStyle = '#A78BFA'
       ctx.font = 'bold 24px system-ui, -apple-system, sans-serif'
-      ctx.fillText('Take your 30-sec Mirror Test → twingenie.app/test', 90, 1015)
+      ctx.fillText('Take your 30-sec Mirror Test → www.twingenie.app/test', 90, 1015)
 
       const link = document.createElement('a')
       link.download = `twingenie-${scored.key}.png`
