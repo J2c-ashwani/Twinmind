@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Sparkles, ArrowRight, Share2, Check } from 'lucide-react'
+import { Sparkles, ArrowRight, Share2, Check, Download, Users } from 'lucide-react'
 import { captureAttributionFromLocation } from '@/lib/attribution'
 
 interface Option {
@@ -166,10 +166,19 @@ export default function MirrorTestPage() {
   const [isCompleted, setIsCompleted] = useState(false)
   const [copied, setCopied] = useState(false)
   const [referralCode, setReferralCode] = useState<string>('')
+  const [challengerKey, setChallengerKey] = useState<string>('')
+  const [downloadingCard, setDownloadingCard] = useState(false)
 
   useEffect(() => {
     const captured = captureAttributionFromLocation()
     if (captured.referralCode) setReferralCode(captured.referralCode)
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      const from = params.get('from')?.trim() || params.get('preview')?.trim() || ''
+      if (from && ARCHETYPES[from]) {
+        setChallengerKey(from)
+      }
+    }
   }, [])
 
   const handleSelect = (option: Option) => {
@@ -197,6 +206,8 @@ export default function MirrorTestPage() {
       utm_source: source,
       utm_medium: 'share',
       preview: scored.key,
+      from: scored.key,
+      challenge: 'twin_match',
     })
     if (referralCode) params.set('ref', referralCode)
     return `${origin}/test?${params.toString()}`
@@ -210,7 +221,112 @@ export default function MirrorTestPage() {
     }
   }
 
-  const shareText = `My TwinGenie 30-second diagnostic called me out as "${profile.title}" — ${profile.mode}: "${profile.callout}" Try yours:`
+  const drawWrappedLines = (
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    maxWidth: number,
+    lineHeight: number
+  ) => {
+    const words = text.split(/\s+/)
+    let line = ''
+    let curY = y
+    for (let i = 0; i < words.length; i++) {
+      const testLine = line ? `${line} ${words[i]}` : words[i]
+      if (ctx.measureText(testLine).width > maxWidth && line) {
+        ctx.fillText(line, x, curY)
+        line = words[i]
+        curY += lineHeight
+      } else {
+        line = testLine
+      }
+    }
+    if (line) {
+      ctx.fillText(line, x, curY)
+      curY += lineHeight
+    }
+    return curY
+  }
+
+  const downloadResultCard = () => {
+    if (typeof document === 'undefined' || downloadingCard) return
+    setDownloadingCard(true)
+    try {
+      const canvas = document.createElement('canvas')
+      canvas.width = 900
+      canvas.height = 1125
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+
+      const bg = ctx.createLinearGradient(0, 0, 900, 1125)
+      bg.addColorStop(0, '#0B0718')
+      bg.addColorStop(0.55, '#190E36')
+      bg.addColorStop(1, '#090612')
+      ctx.fillStyle = bg
+      ctx.fillRect(0, 0, 900, 1125)
+
+      ctx.fillStyle = 'rgba(236, 72, 153, 0.14)'
+      ctx.beginPath()
+      ctx.arc(760, 180, 220, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.18)'
+      ctx.beginPath()
+      ctx.arc(160, 920, 260, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)'
+      ctx.lineWidth = 2
+      ctx.strokeRect(48, 48, 804, 1029)
+
+      ctx.fillStyle = '#F472B6'
+      ctx.font = 'bold 22px system-ui, -apple-system, sans-serif'
+      ctx.fillText('TWINGENIE • BLINDSPOT MIRROR CARD', 90, 120)
+
+      ctx.fillStyle = 'rgba(236, 72, 153, 0.18)'
+      ctx.fillRect(90, 160, 560, 44)
+      ctx.fillStyle = '#F9A8D4'
+      ctx.font = 'bold 20px system-ui, -apple-system, sans-serif'
+      ctx.fillText(profile.badge, 108, 189)
+
+      ctx.fillStyle = '#FFFFFF'
+      ctx.font = 'bold 46px system-ui, -apple-system, sans-serif'
+      let y = drawWrappedLines(ctx, profile.title, 90, 275, 720, 56)
+
+      ctx.fillStyle = '#CBD5E1'
+      ctx.font = '25px system-ui, -apple-system, sans-serif'
+      y = drawWrappedLines(ctx, profile.desc, 90, y + 24, 720, 36)
+
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.10)'
+      ctx.fillRect(90, y + 32, 720, 260)
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)'
+      ctx.strokeRect(90, y + 32, 720, 260)
+
+      ctx.fillStyle = '#22D3EE'
+      ctx.font = 'bold 20px system-ui, -apple-system, sans-serif'
+      ctx.fillText(`TWINGENIE ${profile.mode} SAYS:`, 118, y + 76)
+
+      ctx.fillStyle = '#FFFFFF'
+      ctx.font = 'bold 28px system-ui, -apple-system, sans-serif'
+      drawWrappedLines(ctx, `"${profile.callout}"`, 118, y + 124, 664, 40)
+
+      ctx.fillStyle = '#A78BFA'
+      ctx.font = 'bold 24px system-ui, -apple-system, sans-serif'
+      ctx.fillText('Take your 30-sec Mirror Test → twingenie.app/test', 90, 1015)
+
+      const link = document.createElement('a')
+      link.download = `twingenie-${scored.key}.png`
+      link.href = canvas.toDataURL('image/png')
+      link.click()
+    } finally {
+      setDownloadingCard(false)
+    }
+  }
+
+  const challengerProfile = challengerKey ? ARCHETYPES[challengerKey] : null
+  const isSameArchetype = challengerKey && challengerKey === scored.key
+  const shareText = `TwinGenie just called out my blind spot (${profile.badge.replace('ARCHETYPE: ', '')}): "${profile.callout}" Take the 30-sec Mirror Test & see if our minds match:`
   const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(
     `${shareText} ${buildShareUrl('whatsapp_share')}`
   )}`
@@ -239,6 +355,20 @@ export default function MirrorTestPage() {
             {isCompleted ? 'Mirror Verified' : 'The Mirror Test'}
           </span>
         </header>
+
+        {/* Friend Challenge Banner */}
+        {challengerProfile && !isCompleted && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-purple-500/15 border border-purple-400/35 text-xs text-purple-100">
+            <Users className="w-4 h-4 text-pink-400 shrink-0" />
+            <span>
+              <strong>Friend Challenge Active:</strong> Compare your blind spot against{' '}
+              <span className="text-pink-300 font-semibold">
+                {challengerProfile.badge.replace('ARCHETYPE: ', '')}
+              </span>{' '}
+              in 30 seconds.
+            </span>
+          </div>
+        )}
 
         {/* Progress Bar */}
         {!isScanning && !isCompleted && (
@@ -342,6 +472,21 @@ export default function MirrorTestPage() {
                 </div>
               </div>
 
+              {/* Friend Challenge Pattern Contrast */}
+              {challengerProfile && (
+                <div className="bg-purple-500/15 border border-purple-400/35 rounded-2xl p-4 text-xs leading-relaxed flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2 font-extrabold uppercase tracking-wider text-purple-300">
+                    <Users className="w-3.5 h-3.5 text-pink-400" />
+                    <span>Friend Blindspot Contrast</span>
+                  </div>
+                  <p className="text-gray-200">
+                    {isSameArchetype
+                      ? `Twin Alert: You both default to ${profile.title}. Unlock your 35-trait Twin Match in-app to spot shared avoidance loops.`
+                      : `You scored ${profile.badge.replace('ARCHETYPE: ', '')} while your friend carries ${challengerProfile.badge.replace('ARCHETYPE: ', '')}. Compare all 5 Big Five traits via Twin Match inside the app!`}
+                  </p>
+                </div>
+              )}
+
               {/* Chatbot Contrast Box */}
               <div className="bg-[#18122A]/80 border border-white/10 rounded-2xl p-4 flex flex-col gap-3 text-xs leading-relaxed">
                 <div className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">
@@ -385,15 +530,24 @@ export default function MirrorTestPage() {
                   <span>Illustrative Preview • Free 35-Trait Assessment in App</span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <a
                     href={whatsappShareUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="py-3 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 font-bold text-xs flex items-center justify-center transition-all"
                   >
-                    WhatsApp
+                    WhatsApp Challenge
                   </a>
+                  <button
+                    type="button"
+                    onClick={downloadResultCard}
+                    disabled={downloadingCard}
+                    className="py-3 px-3 rounded-xl bg-purple-500/15 border border-purple-400/35 hover:bg-purple-500/25 text-purple-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Save Card</span>
+                  </button>
                   <a
                     href={xShareUrl}
                     target="_blank"

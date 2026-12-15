@@ -419,7 +419,10 @@ test('AI Showdown schedule activates strictly on 2026-12-07+ with non-human bots
   const pkg = buildTalkingPackage(validShowdownScript);
   assert.equal(pkg.category, 'AI SHOWDOWN IN OUR LANE');
   assert.match(pkg.youtube.description, /Search "TwinGenie" on Play Store/);
+  assert.match(pkg.youtube.description, /https:\/\/www\.twingenie\.app\/test/);
+  assert.match(pkg.youtube.pinnedComment, /https:\/\/www\.twingenie\.app\/test/);
   assert.match(pkg.instagram.caption, /Comment 1 \(ChatGPT\) or 2 \(TwinGenie\)/);
+  assert.match(pkg.threads.text, /twingenie\.app\/test/);
 });
 
 test('TalkingReelService prepares 3-scene cumulative Showdown reels with 12s and 22s slice offsets and $3.3 budget reservation', async () => {

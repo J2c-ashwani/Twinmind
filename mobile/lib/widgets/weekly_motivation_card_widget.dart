@@ -134,7 +134,7 @@ class _WeeklyMotivationCardWidgetState
       await Share.shareXFiles(
         [XFile(filePath, mimeType: 'image/png')],
         text:
-            'What would your Future Self tell you today? 🔮\n\nDownload TwinGenie on Google Play:\nhttps://play.google.com/store/apps/details?id=com.asmind.app',
+            'What would your Future Self tell you today? 🔮\n\nTake the 30-sec Mirror Test or download TwinGenie on Google Play:\nhttps://www.twingenie.app/test?utm_source=motivation_card',
         subject: 'My TwinGenie Future Reflection',
       );
 
@@ -151,7 +151,7 @@ class _WeeklyMotivationCardWidgetState
   Future<void> _shareAsText() async {
     try {
       await Share.share(
-        '"${_card!['quote']}" — ${_card!['twin_name']}\n\nWhat would your Future Self tell you today? 🔮\nDownload TwinGenie on Google Play:\nhttps://play.google.com/store/apps/details?id=com.asmind.app',
+        '"${_card!['quote']}" — ${_card!['twin_name']}\n\nWhat would your Future Self tell you today? 🔮\nTake the 30-sec Mirror Test:\nhttps://www.twingenie.app/test?utm_source=motivation_card',
         subject: 'My TwinGenie Future Reflection',
       );
       _markSharedInBackground();

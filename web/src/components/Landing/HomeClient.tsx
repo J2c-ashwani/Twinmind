@@ -190,6 +190,15 @@ export default function HomeClient() {
                     </button>
                 </motion.div>
 
+                <div className="mb-6">
+                    <Link
+                        href="/test"
+                        className="text-xs sm:text-sm font-semibold text-purple-300 hover:text-white underline underline-offset-4 transition-colors"
+                    >
+                        No signup yet? Take the 30-second Blindspot Mirror Test first →
+                    </Link>
+                </div>
+
                 {/* Mobile-Matched "Why 35 Questions?" Pre-Click Card */}
                 <motion.div
                     initial={{ opacity: 0, y: 12 }}

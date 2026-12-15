@@ -375,7 +375,7 @@ class _ChatScreenState extends State<ChatScreen> {
       });
 
       _scrollToBottom();
-      ReviewService.checkAndPromptReview();
+      ReviewService.checkAndPromptReview(replyText: aiMessage);
     } on RateLimitException {
       setState(() {
         _messages.removeWhere((msg) => msg.id == optimisticId);
@@ -1279,7 +1279,7 @@ class _ChatScreenState extends State<ChatScreen> {
         message.length > 500 ? '${message.substring(0, 500)}...' : message;
 
     Share.share(
-      '"$shareText"\n\n— My AI Twin on TwinGenie\nhttps://twinmind.app/try',
+      '"$shareText"\n\n— My AI Twin on TwinGenie (Take the 30s Mirror Test)\nhttps://www.twingenie.app/test?utm_source=chat_share',
     );
   }
 

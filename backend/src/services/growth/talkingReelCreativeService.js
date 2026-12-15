@@ -422,8 +422,8 @@ PROVEN SHOWDOWN RULES (STRICT):
    - Never write "AI Fight", "Bot Battle", or similar on "eyebrow" or "hook".
    - "eyebrow" (<=24 chars, plain uppercase ASCII, ZERO emojis): Situational urgency like ${JSON.stringify(archetype.eyebrow)}.
    - "hook" (<=70 chars): Clear consumer question putting both apps head-to-head on a real human problem (e.g. "Asking ${comp} vs TwinGenie: Should I text my ex?" or "Should I skip work today? ${comp} vs TwinGenie"). Use gender-neutral phrasing ("them"/"they"/"you") whenever general so 100% of viewers relate.
-2. SCENE 1 (12s, STRICT MAX 20 words so clip finishes by 9.5s with zero cutoff!) — IMMEDIATE 0.1s LANE ATTACK:
-   - RIGHT (TwinGenie) interrupts cold at frame 0.1s calling out ${comp} by name in its generic lane (e.g. "${sampleWeakSpot}") -> LEFT defends its stereotypical style (bullet points / sweet yes-man praise / roleplay) -> RIGHT cuts LEFT off brutally on a relatable pain point ("Nobody wants bullets at 2 a.m.!" or equivalent).
+2. SCENE 1 (12s, STRICT MAX 20 words so clip finishes by 9.5s with zero cutoff!) — IMMEDIATE 0.1s CONFLICT HOOK:
+   - Open at frame 0.1s straight inside an agonizing 2 AM personal dilemma (texting an ex, procrastinating, fake confidence) where RIGHT calls out ${comp} by name in its generic lane (e.g. "${sampleWeakSpot}") -> LEFT defends its stereotypical style (bullet points / sweet yes-man praise / roleplay) -> RIGHT cuts LEFT off brutally on why it fails in real life ("Nobody wants bullets at 2 a.m.!" or equivalent). Make the human pain clear in the first 3 words so non-AI viewers stop scrolling!
 3. SCENE 2 (10s, STRICT MAX 16 words so clip finishes by 8.0s!) — MEMORY & REAL-LIFE CLARITY KNOCKOUT:
    - Every word must make 100% sense in audio alone (NO vague "I remember Tuesday" without explaining what happened!). Contrast competitor amnesia/flattery/fantasy against TwinGenie remembering broken promises, mood/sleep cycles, or calling out excuses so viewers stop feeling stuck. LEFT pushes back once ("keeps people safe" / "protects peace"), RIGHT snaps deadpan ("It keeps them stuck." / "Protecting excuses ruins real life.").
 4. SCENE 3 (8s, STRICT MAX 12 words total across LEFT+RIGHT so ZERO words clip at 8.0s!) — PURE TWINGENIE VERDICT (ZERO COMPETITOR PROMO):
@@ -526,6 +526,7 @@ export function buildTalkingPackage(script, options={}) {
   const showdown = isShowdownDate(script.date);
   const limits=script.disclaimer || script.comparisonDisclosure || (showdown ? 'AI dramatisation • Personal clarity comparison' : 'Dramatised AI-generated scene. Illustrative conversation; responses vary.');
   const link=n=>`https://www.twingenie.app/download?utm_source=${n}&utm_medium=organic&utm_campaign=talking_${script.date}_${script.format}`;
+  const testLink=n=>`https://www.twingenie.app/test?utm_source=${n}&utm_medium=organic&utm_campaign=talking_${script.date}_${script.format}`;
   const playStoreLink = link('youtube_shorts');
   const dow = dateObject(script.date).getUTCDay();
   const compLabel = String(script.competitorName || 'ChatGPT').trim() || 'ChatGPT';
@@ -541,10 +542,10 @@ export function buildTalkingPackage(script, options={}) {
         ? '#RelatableIndia #LateNightThoughts #Overthinking #Storytime #TwinGenie'
         : '#TwinGenie #AICompanion #Replika #ChatGPT #SelfImprovement';
   const igLead = `${script.discussion}`;
-  const showdownCaption = `${igLead}\n\nComment 1 (${compLabel}) or 2 (TwinGenie) — yes-man comfort or real accountability?\nSearch "TwinGenie" on Google Play Store (or try twingenie.app on iOS & Web).\n\nFor anyone tired of ChatGPT sugarcoating or Replika flattery — meet an honest AI companion with real memory built for personal growth and mental clarity.\n\n${limits}\n${igTags}`;
+  const showdownCaption = `${igLead}\n\nComment 1 (${compLabel}) or 2 (TwinGenie) — yes-man comfort or real accountability?\nTry the 30-sec Blindspot Mirror Test (no signup): twingenie.app/test\nSearch "TwinGenie" on Google Play Store (or try twingenie.app on iOS & Web).\n\nFor anyone tired of ChatGPT sugarcoating or Replika flattery — meet an honest AI companion with real memory built for personal growth and mental clarity.\n\n${limits}\n${igTags}`;
   const caption=script.captions?.instagram || (showdown
     ? showdownCaption
-    : `${igLead}\n\n(Wait for the twist at the end 👀)\nDownload TwinGenie on Google Play — link in bio. On iPhone? Comment iOS or visit twingenie.app.\n\n${limits}\n${igTags}`);
+    : `${igLead}\n\n(Wait for the twist at the end 👀)\nDownload TwinGenie on Google Play — link in bio, or take the 30-sec Blindspot Test at twingenie.app/test. On iPhone? Comment iOS or visit twingenie.app.\n\n${limits}\n${igTags}`);
   const fbCaption=script.captions?.facebook || caption;
   const linkedinFormat=getLinkedInFormat(dateObject(script.date));
   const slides=[
@@ -593,8 +594,8 @@ export function buildTalkingPackage(script, options={}) {
         : fitYouTubeTags(['Shorts', 'TwinGenie', 'Replika', 'ChatGPT', 'Replika alternative', 'AICompanion', 'HonestAI', 'Overthinking', 'RelationshipAdvice', 'MentalClarity', 'SelfImprovement', 'Storytime']);
   const ytShowdownHashLine = `#Shorts ${buildShowdownHashtags(compTag, 6)}`;
   const ytDescription = showdown
-    ? `${script.discussion}\n\nComment 1 (${compLabel}) or 2 (TwinGenie) & LIKE if generic AI ever left you stuck.\nSearch "TwinGenie" on Play Store: ${playStoreLink}\nWeb & iOS App: https://twingenie.app\n\nLooking for a Replika alternative, ChatGPT companion alternative, or an honest AI friend that remembers your patterns instead of just flattering you? TwinGenie combines your personality profile and memory for straight real-life accountability.\n\n${limits}\n\n${ytShowdownHashLine}`
-    : `${script.discussion} Drop your take below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}\n(On iPhone? Try it on twingenie.app)\n\n${limits}\n\n${ytTags.slice(0, 6).map(t => `#${t.replace(/\s+/g, '')}`).join(' ')}`;
+    ? `${script.discussion}\n\nComment 1 (${compLabel}) or 2 (TwinGenie) & LIKE if generic AI ever left you stuck.\nTake the 30-sec Blindspot Test (no login): ${testLink('youtube_shorts')}\nSearch "TwinGenie" on Play Store: ${playStoreLink}\nWeb & iOS App: https://www.twingenie.app\n\nLooking for a Replika alternative, ChatGPT companion alternative, or an honest AI friend that remembers your patterns instead of just flattering you? TwinGenie combines your personality profile and memory for straight real-life accountability.\n\n${limits}\n\n${ytShowdownHashLine}`
+    : `${script.discussion} Drop your take below 👇\n\nTake the 30-sec Blindspot Test (no login): ${testLink('youtube_shorts')}\nDownload TwinGenie on Google Play: ${playStoreLink}\n(On iPhone? Try it on twingenie.app)\n\n${limits}\n\n${ytTags.slice(0, 6).map(t => `#${t.replace(/\s+/g, '')}`).join(' ')}`;
   const defaultYtTitle = showdown && !/#shorts/i.test(script.hook) && script.hook.length <= 87
     ? `${script.hook} #Shorts`
     : script.hook;
@@ -616,13 +617,13 @@ export function buildTalkingPackage(script, options={}) {
     linkedin:{title:script.hook,caption:linkedinCaption,slides,format:linkedinFormat,contentVersion:'linkedin_talking_v1'},
     facebook:{title:script.hook,caption:fbCaption,slides,creative,firstComment:null},
     instagram:{caption,creative,firstComment:null},
-    threads:{text:script.captions?.threads || `${script.hook}\n\n${script.discussion}`},
+    threads:{text:script.captions?.threads || `${script.hook}\n\n${script.discussion}\n\n30-sec Blindspot Test: ${testLink('threads')}`},
     youtube:{
       title:script.captions?.youtubeTitle || defaultYtTitle,
       description:script.captions?.youtube || ytDescription,
       pinnedComment:showdown
-        ? `${script.discussion} Vote 1 or 2 below — & search "TwinGenie" on Play Store: ${playStoreLink}`
-        : `${script.discussion} Drop your side below 👇\n\nDownload TwinGenie on Google Play: ${playStoreLink}`,
+        ? `${script.discussion} Vote 1 or 2 below — take the 30s Blindspot Test: ${testLink('youtube_pinned')} or search "TwinGenie" on Play Store: ${playStoreLink}`
+        : `${script.discussion} Drop your side below 👇\n\nTake the 30s Blindspot Test: ${testLink('youtube_pinned')}\nDownload TwinGenie on Google Play: ${playStoreLink}`,
       tags:ytTags,
       defaultLanguage:'en',
       defaultAudioLanguage:'en-US',

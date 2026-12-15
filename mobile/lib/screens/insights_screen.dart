@@ -459,7 +459,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     Share.share(
       '🧠 My Weekly Insights on TwinGenie:\n'
       '✨ Average Mood: $avgMood | Trend: $moodTrend | Entries: $entries$summaryLine\n\n'
-      'Meet your AI Digital Twin: https://www.twingenie.app',
+      'Take the 30-sec Blindspot Mirror Test: https://www.twingenie.app/test?utm_source=insights_share',
     );
   }
 

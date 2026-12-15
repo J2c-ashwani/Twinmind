@@ -61,8 +61,11 @@ class _ReferralScreenState extends State<ReferralScreen> {
   }
 
   void _shareReferral() {
+    final challengeUrl = _referralCode.isNotEmpty
+        ? 'https://www.twingenie.app/test?ref=${Uri.encodeComponent(_referralCode)}&challenge=twin_match&utm_source=referral_share'
+        : _referralUrl;
     Share.share(
-      'Join me on TwinGenie — an AI Digital Twin for self-reflection. Use my link to get 25 bonus XP when you sign up: $_referralUrl',
+      'Think we handle pressure the same way? Take this 30-sec TwinGenie Mirror Test & use my code $_referralCode to unlock Twin Match + 25 bonus XP:\n$challengeUrl',
     );
   }
 

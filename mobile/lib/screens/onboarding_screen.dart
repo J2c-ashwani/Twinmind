@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:twinmind/services/api_service.dart';
+import 'package:twinmind/services/attribution_service.dart';
 import 'package:twinmind/services/auth_service.dart';
 
 void _onboardingDebugLog(String message) {
@@ -34,6 +36,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool isGenerating = false;
   bool showSignup = false;
   bool showIntro = true;
+  bool showReveal = false;
+  Map<String, dynamic>? _generatedResult;
+  String _referralCode = '';
 
   // Signup form state
   final TextEditingController _nameController = TextEditingController();
@@ -306,13 +311,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
       _onboardingDebugLog('DEBUG: Calling API generatePersonality...');
       // Generate personality
-      await _api.generatePersonality(token);
+      final generated = await _api.generatePersonality(token);
       _onboardingDebugLog('DEBUG: ✅ Personality generated successfully');
 
-      // Navigate to home (main screen with chat)
-      _onboardingDebugLog('DEBUG: Navigating to home...');
+      // Attribute any pending deep-link referral code captured before onboarding signup
+      await _attributePendingReferral();
+
+      // Best-effort preload user's own referral code for instant 1-tap viral challenge sharing
+      String myRefCode = '';
+      try {
+        final refData = await _api.getReferralCode();
+        myRefCode = (refData['code'] ?? '').toString();
+      } catch (_) {}
+
       if (mounted) {
-        Navigator.pushReplacementNamed(context, '/home');
+        setState(() {
+          isGenerating = false;
+          _generatedResult = generated;
+          _referralCode = myRefCode;
+          showReveal = true;
+        });
       }
     } catch (e) {
       _onboardingDebugLog('DEBUG: Error in signup flow: $e');
@@ -324,6 +342,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       setState(() {
         isLoading = false;
       });
+    }
+  }
+
+  Future<void> _attributePendingReferral() async {
+    try {
+      final attribution = AttributionService();
+      final pendingCode = await attribution.getPendingReferralCode();
+      if (pendingCode != null && pendingCode.trim().isNotEmpty) {
+        await _api.submitReferralCode(pendingCode.trim().toUpperCase());
+        await attribution.clearPendingReferralCode();
+        _onboardingDebugLog('DEBUG: ✅ Attributed pending referral code');
+      }
+    } catch (e) {
+      _onboardingDebugLog('DEBUG: Referral attribution skipped: $e');
     }
   }
 
@@ -404,6 +436,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
 
     // Signup form after completing all questions
+    if (showReveal) {
+      return _buildTwinRevealScreen();
+    }
+
     if (showSignup) {
       return _buildSignupForm();
     }
@@ -1145,6 +1181,143 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ],
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTwinRevealScreen() {
+    final twinName =
+        (_generatedResult?['twinName'] ?? 'Your Digital Twin').toString();
+    final twinSummary = (_generatedResult?['twinSummary'] ??
+            'Your 35-trait psychometric baseline is calibrated and ready for honest daily reflection.')
+        .toString();
+    final personalityObj = _generatedResult?['personality'];
+    final pj = personalityObj is Map ? personalityObj['personality_json'] : null;
+    final rawArchetype = pj is Map
+        ? (pj['archetype'] ?? pj['archetype_title'] ?? '').toString()
+        : '';
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1A0B2E), Color(0xFF0F0F1E)],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(15),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: const Color(0xFF9333EA).withAlpha(110),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEC4899).withAlpha(40),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: const Color(0xFFEC4899).withAlpha(100),
+                            ),
+                          ),
+                          child: Text(
+                            rawArchetype.isNotEmpty
+                                ? rawArchetype.toUpperCase()
+                                : 'YOUR DIGITAL TWIN IS AWAKE',
+                            style: const TextStyle(
+                              color: Color(0xFFF472B6),
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Meet $twinName',
+                          style: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          twinSummary,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 15,
+                            height: 1.5,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pushReplacementNamed(context, '/home');
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF9333EA),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Start Talking to Your Twin',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final refPart = _referralCode.isNotEmpty
+                          ? '?ref=${Uri.encodeComponent(_referralCode)}&challenge=twin_match&utm_source=reveal_share'
+                          : '?challenge=twin_match&utm_source=reveal_share';
+                      final url = 'https://www.twingenie.app/test$refPart';
+                      Share.share(
+                        'I just calibrated my AI Digital Twin ($twinName) on TwinGenie. Take the 30-sec Blindspot Mirror Test and let\'s compare our minds via Twin Match:\n$url',
+                      );
+                    },
+                    icon: const Icon(Icons.people_outline, color: Colors.white),
+                    label: const Text(
+                      'Challenge a Friend (Twin Match)',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      side: BorderSide(color: Colors.white.withAlpha(65)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

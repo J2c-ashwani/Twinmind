@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/api_service.dart';
 
@@ -14,6 +15,7 @@ class _TwinMatchScreenState extends State<TwinMatchScreen> {
   bool _isLoading = false;
   Map<String, dynamic>? _matchResult;
   List<dynamic> _invitations = [];
+  String _referralCode = '';
   String? _statusMessage;
   String? _error;
 
@@ -30,10 +32,29 @@ class _TwinMatchScreenState extends State<TwinMatchScreen> {
       final api = ApiService();
       api.setToken(session.accessToken);
       final invites = await api.getTwinMatchInvitations();
+      String code = '';
+      try {
+        final ref = await api.getReferralCode();
+        code = (ref['code'] ?? '').toString();
+      } catch (_) {}
       if (mounted) {
-        setState(() => _invitations = invites);
+        setState(() {
+          _invitations = invites;
+          if (code.isNotEmpty) _referralCode = code;
+        });
       }
     } catch (_) {}
+  }
+
+  void _shareFriendChallenge({int? matchScore}) {
+    final refQuery = _referralCode.isNotEmpty
+        ? '?ref=${Uri.encodeComponent(_referralCode)}&challenge=twin_match&utm_source=twin_match'
+        : '?challenge=twin_match&utm_source=twin_match';
+    final url = 'https://www.twingenie.app/test$refQuery';
+    final msg = matchScore != null
+        ? 'We scored $matchScore% compatibility on TwinGenie Twin Match! Take the 30-sec Mirror Test and check ours:\n$url'
+        : 'Think we handle pressure the same way? Take this 30-sec TwinGenie Mirror Test & let\'s unlock our Twin Match compatibility score:\n$url';
+    Share.share(msg);
   }
 
   Future<void> _handleSearch() async {
@@ -269,6 +290,45 @@ class _TwinMatchScreenState extends State<TwinMatchScreen> {
                                   ),
                                 ),
                               )),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEC4899).withAlpha(26),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFFEC4899).withAlpha(72),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Friend not on TwinGenie yet? Send the 30s Mirror Challenge.',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              onPressed: () => _shareFriendChallenge(),
+                              icon: const Icon(Icons.share, size: 16),
+                              label: const Text('Challenge'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFEC4899),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -446,6 +506,23 @@ class _TwinMatchScreenState extends State<TwinMatchScreen> {
                   ),
                 )),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _shareFriendChallenge(matchScore: score),
+              icon: const Icon(Icons.share),
+              label: const Text('Share Twin Match Score'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF9333EA),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ),
         ],

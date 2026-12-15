@@ -30,15 +30,20 @@ export default function ReferralPage() {
         }
     };
 
+    const buildChallengeUrl = (platform: string) => {
+        if (!referralCode) return referralUrl;
+        return `https://www.twingenie.app/test?ref=${encodeURIComponent(referralCode)}&challenge=twin_match&utm_source=${encodeURIComponent(platform)}`;
+    };
+
     const copyToClipboard = () => {
-        navigator.clipboard.writeText(referralUrl);
+        navigator.clipboard.writeText(buildChallengeUrl('copy_link') || referralUrl);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
 
     const shareToSocial = (platform: string) => {
-        const url = referralUrl;
-        const text = "I'm using TwinGenie. Join me!";
+        const url = buildChallengeUrl(platform);
+        const text = "Think we handle pressure the same way? Take this 30-sec TwinGenie Mirror Test & let's unlock our Twin Match score:";
 
         const urls: Record<string, string> = {
             twitter: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
