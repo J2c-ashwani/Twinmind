@@ -213,12 +213,32 @@ export default function MirrorTestPage() {
     return `${origin}/test?${params.toString()}`
   }
 
-  const copyShareLink = () => {
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(buildShareUrl('mirror_test'))
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+  const copyShareLink = async () => {
+    if (typeof window === 'undefined') return
+    const url = buildShareUrl('mirror_test')
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+      } else {
+        throw new Error('Clipboard API unavailable')
+      }
+    } catch {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = url
+        ta.setAttribute('readonly', '')
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      } catch {
+        // Best-effort clipboard fallback
+      }
     }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   const getWrappedLines = (
@@ -467,9 +487,9 @@ export default function MirrorTestPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.35 }}
-              className="bg-[#161126]/90 backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-4"
+              className="w-full min-w-0 bg-[#161126]/90 backdrop-blur-2xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col gap-4"
             >
-              <span className="self-start px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-pink-500/15 border border-pink-500/40 text-pink-400">
+              <span className="self-start max-w-full px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-pink-500/15 border border-pink-500/40 text-pink-400 break-words">
                 {profile.badge}
               </span>
 
@@ -509,19 +529,19 @@ export default function MirrorTestPage() {
                 <div className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">
                   Illustrative Mode Contrast Example
                 </div>
-                <div className="flex gap-2.5">
-                  <span className="bg-red-500/20 text-red-400 px-2 py-0.5 rounded font-black shrink-0 h-fit">
+                <div className="flex flex-col sm:flex-row gap-1.5 sm:gap-2.5 min-w-0">
+                  <span className="bg-red-500/20 text-red-400 px-2 py-0.5 rounded font-black shrink-0 w-fit h-fit">
                     Generic AI Style
                   </span>
-                  <span className="text-gray-300">
+                  <span className="text-gray-300 min-w-0 break-words">
                     &quot;Rest is productive! Take your time to plan perfectly before doing anything!&quot;
                   </span>
                 </div>
-                <div className="flex gap-2.5">
-                  <span className="bg-cyan-500/20 text-cyan-400 px-2 py-0.5 rounded font-black shrink-0 h-fit">
+                <div className="flex flex-col sm:flex-row gap-1.5 sm:gap-2.5 min-w-0">
+                  <span className="bg-cyan-500/20 text-cyan-400 px-2 py-0.5 rounded font-black shrink-0 w-fit h-fit">
                     {profile.mode}
                   </span>
-                  <span className="text-white font-medium">
+                  <span className="text-white font-medium min-w-0 break-words">
                     &quot;{profile.callout}&quot;
                   </span>
                 </div>
@@ -531,53 +551,54 @@ export default function MirrorTestPage() {
               <div className="flex flex-col gap-3 mt-1">
                 <Link
                   href={`/signup?utm_source=mirror_test&archetype=${scored.key}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ''}`}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-xl shadow-pink-500/25 hover:shadow-pink-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                  className="w-full py-3.5 sm:py-4 px-4 sm:px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-black text-sm sm:text-base text-center flex items-center justify-center gap-2 shadow-xl shadow-pink-500/25 hover:shadow-pink-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all"
                 >
                   <span>Take Full 35-Question Twin Assessment</span>
-                  <ArrowRight className="w-5 h-5" />
+                  <ArrowRight className="w-5 h-5 shrink-0" />
                 </Link>
                 <a
                   href={`/download?ref=${encodeURIComponent(referralCode || 'mirror_test')}&archetype=${scored.key}&utm_source=mirror_quiz`}
-                  className="w-full py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all"
+                  className="w-full py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs text-center flex items-center justify-center gap-2 transition-all"
                 >
                   <span>Or Open Android App on Google Play</span>
                 </a>
 
-                <div className="flex items-center justify-center gap-2 text-xs font-semibold text-gray-400">
+                <div className="flex items-center justify-center gap-2 text-xs font-semibold text-gray-400 text-center">
                   <span>Illustrative Preview • Free 35-Trait Assessment in App</span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 min-w-0">
                   <a
                     href={whatsappShareUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-3 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 font-bold text-xs flex items-center justify-center transition-all"
+                    className="min-w-0 py-3 px-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 font-bold text-xs text-center flex items-center justify-center transition-all"
                   >
-                    WhatsApp Challenge
+                    WhatsApp
                   </a>
                   <button
                     type="button"
                     onClick={downloadResultCard}
                     disabled={downloadingCard}
-                    className="py-3 px-3 rounded-xl bg-purple-500/15 border border-purple-400/35 hover:bg-purple-500/25 text-purple-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                    className="min-w-0 py-3 px-2 rounded-xl bg-purple-500/15 border border-purple-400/35 hover:bg-purple-500/25 text-purple-200 font-bold text-xs text-center flex items-center justify-center gap-1.5 transition-all"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5 shrink-0" />
                     <span>Save Card</span>
                   </button>
                   <a
                     href={xShareUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-3 px-3 rounded-xl bg-white/5 border border-white/15 hover:border-white/30 text-gray-200 hover:text-white font-bold text-xs flex items-center justify-center transition-all"
+                    className="min-w-0 py-3 px-2 rounded-xl bg-white/5 border border-white/15 hover:border-white/30 text-gray-200 hover:text-white font-bold text-xs text-center flex items-center justify-center transition-all"
                   >
                     Share on X
                   </a>
                   <button
+                    type="button"
                     onClick={copyShareLink}
-                    className="py-3 px-3 rounded-xl border border-white/15 hover:border-white/30 text-gray-300 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                    className="min-w-0 py-3 px-2 rounded-xl border border-white/15 hover:border-white/30 text-gray-300 hover:text-white font-bold text-xs text-center flex items-center justify-center gap-1.5 transition-all"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <Share2 className="w-3.5 h-3.5 shrink-0" />}
                     <span>{copied ? 'Copied!' : 'Copy Link'}</span>
                   </button>
                 </div>
