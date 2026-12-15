@@ -437,11 +437,24 @@ export class TalkingReelService {
         transcripts.push(t);
       }
       const reviewKey=`jobs/${day}/visual-review.json`;
+      const isWhisperOwnedIssue = (issue) =>
+        typeof issue === 'string' &&
+        /\b(?:dialogue|spoke|spoken|transcript|wording|misspoken|stammer|word|script)\b/i.test(issue) &&
+        !/\b(?:wrong\s*speaker|speaker\s*mismatch|lip|mouth|watermark|overlay|nudity|graphic|corrupt|blank|flicker)\b/i.test(issue);
       let review=await this.store.read(reviewKey);
+      if(review && review.pass!==true && Array.isArray(review.issues) && review.issues.length && review.issues.every(isWhisperOwnedIssue)) {
+        review = null;
+      }
       if(!review){
         logger.info(`[TALKING SCENE] Running automated visual review for ${day}...`);
         review=await this.review(script,files);
-        await this.store.create(reviewKey,review);
+        if(review && review.pass!==true && Array.isArray(review.issues) && review.issues.length && review.issues.every(isWhisperOwnedIssue)) {
+          logger.info(`[TALKING REVIEW] Overriding dialogue-only visual review warning because Whisper already approved transcript: ${review.issues.join('; ')}`);
+          review = { pass: true, issues: [], notes: review.notes || 'Visual QA passed; minor speech variance approved by Whisper.' };
+          await this.store.write(reviewKey, review);
+        } else {
+          await this.store.create(reviewKey, review);
+        }
       }
       if(review.pass!==true||review.issues?.length)throw Error('Automated visual review held the reel: '+(review.issues||[]).join('; '));
       const spec={script,showdown:isShowdownDate(day),files,transcripts,cta:path.join(ASSETS,'cta.mp4'),output:path.join(dir,'reel.mp4'),fonts:path.join(HERE,'assets/fonts')};

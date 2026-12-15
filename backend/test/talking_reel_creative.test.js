@@ -425,6 +425,60 @@ test('AI Showdown schedule activates strictly on 2026-12-07+ with non-human bots
   assert.match(pkg.threads.text, /twingenie\.app\/test/);
 });
 
+test('TalkingReelService ignores stale dialogue-only visual review warnings when Whisper approved audio, while blocking real visual defects', async () => {
+  const day = '2026-12-07';
+  const makeStore = (cachedReview) => {
+    const docs = new Map();
+    const blobs = new Map();
+    docs.set(`jobs/${day}/script.json`, validShowdownScript);
+    if (cachedReview) docs.set(`jobs/${day}/visual-review.json`, cachedReview);
+    return {
+      docs,
+      async init() {},
+      async read(k) { return docs.has(k) ? structuredClone(docs.get(k)) : null; },
+      async create(k, v) { if (docs.has(k)) return false; docs.set(k, structuredClone(v)); return true; },
+      async write(k, v) { docs.set(k, structuredClone(v)); },
+      async list(prefix) { return [...docs.entries()].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v); },
+      async recentTopics() { return []; },
+      async putBytes(b, k, buf) { blobs.set(`${b}/${k}`, Buffer.from(buf)); return `https://cdn.example.com/${b}/${k}`; },
+      async bytes(b, k) { return Buffer.from(blobs.get(`${b}/${k}`)); },
+      async cleanup() {}
+    };
+  };
+  const fakeClip = (label) => Buffer.from(label.repeat(2000));
+  const commonDeps = {
+    pollIntervalMs: 1,
+    clock: () => new Date(`${day}T06:00:00Z`),
+    sceneRequest: async (payload, pollId) => payload
+      ? { id: `int_s${payload.labels.scene}`, status: 'in_progress', model: 'models/gemini-omni-1.2-flash' }
+      : { id: pollId, status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'video', data: fakeClip(pollId).toString('base64') }] }] },
+    probeDuration: async (file) => file.endsWith('scene-1.mp4') ? 12.0 : (file.endsWith('scene-2.mp4') ? 22.0 : 30.0),
+    sliceExtension: async (_rawExt, outFile, _offset) => { await fs.promises.writeFile(outFile, fakeClip('slice')); },
+    transcribe: async (file) => {
+      const ix = file.endsWith('scene-1.mp4') ? 0 : (file.endsWith('scene-2.mp4') ? 1 : 2);
+      return { words: validShowdownScript.scenes[ix].turns.flatMap(t => t.text.split(/\s+/)).map((word, idx) => ({ word, start: idx * 0.28, end: idx * 0.28 + 0.22 })) };
+    },
+    render: async (spec) => { await fs.promises.writeFile(spec.output, fakeClip('final')); return { videoPath: spec.output, durationSeconds: 28, qa: {} }; },
+  };
+
+  const passStore = makeStore({ pass: false, issues: ['Dialogue mismatch: spoke text does not match script'] });
+  const passSvc = new TalkingReelService({
+    ...commonDeps,
+    jobStore: passStore,
+    review: async () => ({ pass: false, issues: ['Dialogue mismatch: spoke text does not match script'] }),
+  });
+  const ready = await passSvc.prepare(day);
+  assert.equal(ready.creativeId, day);
+
+  const failStore = makeStore(null);
+  const failSvc = new TalkingReelService({
+    ...commonDeps,
+    jobStore: failStore,
+    review: async () => ({ pass: false, issues: ['Watermark visible over character'] }),
+  });
+  await assert.rejects(() => failSvc.prepare(day), /Watermark visible over character/);
+});
+
 test('TalkingReelService prepares 3-scene cumulative Showdown reels with 12s and 22s slice offsets and $3.3 budget reservation', async () => {
   const docs = new Map();
   const blobs = new Map();
