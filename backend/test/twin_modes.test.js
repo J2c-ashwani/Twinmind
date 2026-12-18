@@ -95,6 +95,11 @@ test('modeManager prompts have clean switching instructions and MODE_TO_TASK_TYP
     const promptTherapist = buildModePrompt({}, 'therapist', 'Ashwani', []);
     assert.doesNotMatch(promptTherapist, /It sounds like you're feeling/);
 
+    const promptFuture = buildModePrompt({}, 'future', 'Ashwani', []);
+    assert.match(promptFuture, /GROUNDED, WARM CLARITY/);
+    assert.doesNotMatch(promptFuture, /NO Emotional Validation/i);
+    assert.doesNotMatch(promptFuture, /Never give advice or instructions/i);
+
     assert.equal(MODE_TO_TASK_TYPE.normal, 'personality_core');
     assert.equal(MODE_TO_TASK_TYPE.dark, 'creative_writing');
     assert.equal(MODE_TO_TASK_TYPE.future, 'deep_reasoning');
